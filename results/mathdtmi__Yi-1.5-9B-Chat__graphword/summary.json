@@ -1,0 +1,9 @@
+{
+ "n": 306,
+ "hit_rate": 0.9259311645450258,
+ "revert_rate": 0.0,
+ "leak_rate": 0.3173076923076923,
+ "answer_changed": 0.8464052287581699,
+ "answer_follows_corruption": 0.8080808080808081,
+ "answer_returns_to_original": 0.15359477124183007
+}

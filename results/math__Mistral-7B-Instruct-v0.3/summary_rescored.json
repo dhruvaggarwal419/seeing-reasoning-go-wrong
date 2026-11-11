@@ -1,0 +1,15 @@
+{
+ "n": 500,
+ "plain": 0.59,
+ "ledger": 0.414,
+ "ledger_sc": 0.468,
+ "old_plain": 0.444,
+ "old_ledger": 0.41,
+ "old_ledger_sc": 0.464,
+ "plain_boxed_or_sentence_only": 0.0,
+ "not_rescored": [
+  "plain_sc",
+  "repair",
+  "restart (texts not saved; rerun needed)"
+ ]
+}

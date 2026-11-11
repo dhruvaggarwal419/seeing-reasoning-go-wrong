@@ -1,0 +1,34 @@
+{
+ "n_examples": 9625,
+ "n_train": 4684,
+ "n_test": 4941,
+ "monitor_layer": 14,
+ "auroc": {
+  "y_next": {
+   "pos_rate_test": 0.09977737300141672,
+   "entropy": 0.6119155132283626,
+   "neg_min_logprob": 0.5744505815226115,
+   "position": 0.37999734593663814,
+   "confidence_combo": 0.6446656062573874,
+   "probe_gsm8k_L7": 0.5494360343368307,
+   "probe_gsm8k_L14": 0.6671736140499365,
+   "probe_gsm8k_L21": 0.7049500105797715,
+   "probe_gsm8k_L27": 0.6863542381105259,
+   "transfer_graph_monitor": 0.573440030936711,
+   "transfer_graph_monitor_restd": 0.5701219957097203
+  },
+  "y_final": {
+   "pos_rate_test": 0.23294879579032585,
+   "entropy": 0.6321126059936409,
+   "neg_min_logprob": 0.5990574904465316,
+   "position": 0.46838036902635993,
+   "confidence_combo": 0.6292148160713753,
+   "probe_gsm8k_L7": 0.5778628885287315,
+   "probe_gsm8k_L14": 0.6592156871734799,
+   "probe_gsm8k_L21": 0.7016335456835745,
+   "probe_gsm8k_L27": 0.6967503306749436,
+   "transfer_graph_monitor": 0.603891190177636,
+   "transfer_graph_monitor_restd": 0.5998999378766656
+  }
+ }
+}

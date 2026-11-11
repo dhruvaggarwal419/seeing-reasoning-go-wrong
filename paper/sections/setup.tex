@@ -1,0 +1,50 @@
+\section{Experimental Setup}
+\label{sec:setup}
+
+This section lists the models, the decoding settings, the probe settings, the software and hardware, and the rules used to keep the runs reproducible and free of leakage.
+
+\subsection{Models}
+Six open instruction-tuned models from five families are used (Table~\ref{tab:models}): Qwen3-4B and Qwen3-8B \citep{qwen3page}, Qwen2.5-7B-Instruct \citep{qwen25page}, Phi-3.5-mini-instruct \citep{phi35page}, Yi-1.5-9B-Chat from the Yi family \citep{yi15page} and Mistral-7B-Instruct-v0.3 \citep{mistral7bpage}. The models were chosen to cover several developers, sizes from about 4 to 9 billion parameters and different training recipes, while each model still fits on one GPU slice with its hidden states. Two models from the same family (Qwen3-4B and Qwen3-8B) allow a first look at the effect of size within one family. Llama-3.1-8B-Instruct was planned but needs gated access, and Qwen3-32B was paused for lack of storage. Neither is in the main tables.
+
+Qwen3 models can write a long hidden ``thinking'' section before they answer. This mode is switched off through the chat template, so that all models write a visible CoT of the same kind. Every prompt is wrapped in the chat template of its model.
+
+\begin{table}[H]
+\caption{Models used in this study. Parameters, layers, hidden size and licence are read from the public model repositories on the Hugging Face hub. ``Released'' is the month in which the repository was created.}
+\label{tab:models}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|r|r|r|l|l|}
+\hline
+Model & Params & Layers & $d$ & Licence & Released \\
+\hline
+Qwen3-4B & 4.0B & 36 & 2560 & Apache 2.0 & Apr 2025 \\
+Qwen3-8B & 8.2B & 36 & 4096 & Apache 2.0 & Apr 2025 \\
+Qwen2.5-7B-Instruct & 7.6B & 28 & 3584 & Apache 2.0 & Sep 2024 \\
+Phi-3.5-mini-instruct & 3.8B & 32 & 3072 & MIT & Aug 2024 \\
+Yi-1.5-9B-Chat & 8.8B & 48 & 4096 & Apache 2.0 & May 2024 \\
+Mistral-7B-Instruct-v0.3 & 7.2B & 32 & 4096 & Apache 2.0 & May 2024 \\
+\hline
+\multicolumn{6}{|l|}{\emph{Baseline step scorer}} \\
+\hline
+Qwen2.5-Math-PRM-7B & 7.6B & 28 & 3584 & Qwen licence & Jan 2025 \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Decoding}
+Greedy CoTs use temperature 0. Sampled CoTs use temperature 0.8 on the synthetic tasks and 0.7 on maths, both with nucleus sampling at 0.95. All runs use bfloat16 weights and a context of 4,096 tokens. The longest CoT allowed is 768 to 1,536 new tokens on the synthetic tasks, depending on the family, and 768 new tokens for a ledger. Seeds are fixed: problem seeds 101 for training and 3030 for testing, and one fixed sampling seed for each policy. Generation uses vLLM \citep{Kwon_2023}. Hidden states are read with the Hugging Face Transformers library \citep{wolf2020transformers} by feeding each finished CoT back into the same model in one forward pass. Because attention is causal, the state at the end of a statement is the same as during generation, up to small numerical differences between the two libraries.
+
+\subsection{Probe and Baseline Settings}
+Hidden states are read at four layers: $\lfloor L/4\rfloor$, $\lfloor L/2\rfloor$, $\lfloor 3L/4\rfloor$ and $L-1$, where $L$ is the number of layers in Table~\ref{tab:models}. The probe is an L2-penalised logistic regression with balanced class weights and $C=0.01$, fitted with scikit-learn \citep{pedregosa2011scikit}. The layer is chosen by five-fold cross-validation on the training problems, with folds grouped by problem. Value probes use ridge regression with the penalty chosen from $\{1,10,100,1000\}$ by efficient leave-one-out cross-validation. The confidence combination is a logistic regression on mean entropy, lowest log-probability and relative position, fitted on the same training statements as the probe. Repair policies use $m=4$ continuations and a majority vote, so every policy has the same number of samples. All intervals use 1,000 bootstrap resamples of whole problems (Section~\ref{sec:background}).
+
+\subsection{Hardware and Automation}
+Most runs use one Multi-Instance GPU (MIG) slice of about 45 GB on an NVIDIA B200 GPU. The maths datasets, error injection on GraphWord, rollback and PRM runs of Phi-3.5-mini, Yi-1.5-9B and Mistral-7B ran on one NVIDIA RTX 6000 Ada GPU of a second cluster with the same code. CPU-only analyses (reverse search, CDS, stronger probes, replays) ran on the CPU cores of the first server or on a laptop. Each experiment is a separate stage with its own folder, log and completion marker. A queue runs the stages in order, skips finished ones and retries failed ones once. A watchdog restarts dead queues. Every number in this paper is read by a script from the saved summary files of these stages and written into the tables, so no number is typed by hand.
+
+\subsection{Splits and Leakage Control}
+Training and test problems come from different random seeds, so no test problem is seen in training. For the GSM8K monitor, problems with even index train and odd index test, and all CoTs of one problem stay on the same side. The same split is used for the probabilistic rollback model. The layer of the monitor and its warning threshold are chosen on training data only, and all repair experiments use this monitor. One exception must be stated. The bootstrap intervals in Table~\ref{tab:monitor} use the best of four layers on the test set at a strength fixed in advance. This choice is slightly optimistic, so the table also shows the probe at the layer chosen on training data. The two differ by at most a few hundredths. All new monitor results (Tables~\ref{tab:xmon} and~\ref{tab:prm4}) use settings chosen on training data only. Every other new method (hybrid rules, CDS, the CHR gate, the rollback portfolio) is tuned on even problem ids and reported once on odd ids.
+
+\subsection{Statistics}
+Intervals are 95\% percentile bootstrap intervals with 1,000 or 2,000 resamples. Differences between two methods are paired: both are scored on the same problems and the difference is resampled. A result is called significant when its interval excludes zero. In most experiments each problem appears once. Two experiments have several items per problem: the repair studies on exact-graph tasks (one greedy and four sampled CoTs per problem) and rollback (several failing ledgers per problem). Their intervals resample items. For the hinted restart, intervals that resample whole problems are also given, and they are much wider. No correction for multiple comparisons is applied, so single significant cells among many should be read with care.

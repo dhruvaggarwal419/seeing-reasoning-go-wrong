@@ -1,0 +1,26 @@
+{
+ "n_test": 250,
+ "share_accepted": 0.904,
+ "plain": 0.988,
+ "sc": 0.996,
+ "chr": 0.972,
+ "plain_tok": 279.06,
+ "sc_tok": 1390.628,
+ "chr_tok": 1416.284,
+ "chr_acc_when_accepted": 1.0,
+ "chr_acc_when_hinted": 0.7083333333333334,
+ "chr_minus_plain": {
+  "mean": -0.016,
+  "ci": [
+   -0.04,
+   0.008
+  ]
+ },
+ "chr_minus_sc": {
+  "mean": -0.024,
+  "ci": [
+   -0.048,
+   -0.004
+  ]
+ }
+}

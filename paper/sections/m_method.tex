@@ -1,0 +1,51 @@
+\section{Methods}
+\label{sec:method}
+
+Each method below answers the question that the previous one raises. The monitor tries to see a failure early (Section~\ref{sec:m-monitor}). If it warns, the repair methods decide where to go back to (Section~\ref{sec:m-back}). If a ledger is finished, the checker methods decide whether to trust it (Section~\ref{sec:m-trust}). Two mechanism checks ask whether the model uses what it writes (Section~\ref{sec:m-mech}). Every symbol, equation and worked example is given in Online Appendix~D.
+
+\subsection{Early Warning: a Probe on Hidden States}
+\label{sec:m-monitor}
+\paragraph{Features and targets.} For every statement $i$ before the first wrong value, the CoT is fed back into the model and the hidden state $z_i\in\mathbb{R}^d$ at the last token of the line is read at one of four layers. Statements at or after $d_{\mathrm{val}}$ are dropped, so the monitor never sees an error that is already written. The main target asks whether a wrong value appears within the next $K=3$ statements:
+\begin{equation}
+y_i^{\mathrm{next}}=\mathbb{1}\big[\,d_{\mathrm{val}}\ \text{exists and}\ d_{\mathrm{val}}-i\le K\,\big].
+\end{equation}
+On ledgers the same target uses the first failing line $f$ in place of $d_{\mathrm{val}}$.
+
+\paragraph{Probe and baselines.} The probe is a logistic regression on standardised features with a strong L2 penalty ($C=0.01$) and balanced class weights. Its raw score is the \emph{risk} $r_i=w^\top\tilde z_i+b$. The layer and the penalty are chosen by five-fold cross-validation grouped by problem on the training side. Detectors are compared by the area under the ROC curve (AUROC), which is the chance that a random line just before an error gets a higher risk than a random other line. A value of 0.5 is chance. Three baselines need no hidden state: mean token entropy, the lowest token log-probability in the statement, and their combination with the relative position (the \emph{combo}). The \emph{probe gain} is the AUROC of the probe minus that of the combo.
+
+\paragraph{Process reward model.} The strongest public step scorer, Qwen2.5-Math-PRM-7B, is scored on exactly the same lines. Its risk for a line is one minus its probability that the step is good. The two detectors answer different questions. The PRM is \emph{retrospective}: it judges a step that is already written. The probe is \emph{prospective}: its target asks about lines that are not written yet. A PRM can warn early only when a line before the error already looks wrong. Only lines before $f$ are scored, so the failing line itself is never among them.
+
+\paragraph{Warning rule.} A threshold is set out of fold on clean training CoTs, so that about 10\% of clean lines are above it. The warning point $w$ is the first statement above the threshold. Recall is the share of diverging CoTs warned before $d_{\mathrm{val}}$, and the false-alarm rate is the share of clean CoTs that get any warning.
+
+\subsection{Where to Go Back: Repair Policies and Exhaustive Ground Truth}
+\label{sec:m-back}
+\paragraph{Cut-point repair.} A repair policy picks a cut point $t$, keeps the text up to $t$, samples $m=4$ continuations and takes the majority answer. Policies are: resample at the warned statement, a full restart ($t=0$), a random cut, two fractions of the way to the warning, and two oracles that use $\Gs$ (cut just before the first wrong value or the first early statement). All policies have the same \emph{total} token budget $B$, so that a late cut with a long prefix does not get more room than a restart: the continuation may write at most $\max(64,\,B-|\mathrm{cut}(t)|)$ new tokens.
+
+\paragraph{Exhaustive ground truth.} For a ledger that first fails at line $f$, every line $c\in\{0,\dots,f\}$ is a candidate, where $c=0$ is a full restart. Going back to $c$ keeps lines before $c$ and lets the model write again from line $c$. For every failing ledger and every candidate, the model writes again four times without a hint and twice with a hint (``line $c$ or a later line may be wrong; recompute from $c$ carefully''). The true fix rate of a line and the best line are
+\begin{equation}
+F(c)=\frac{1}{m}\sum_{j=1}^{m}\mathrm{pass}(s_{c,j})\,\mathrm{correct}(s_{c,j}),\qquad c^\ast=\arg\max_{c}F(c).
+\end{equation}
+\begin{wherelist}
+\item $s_{c,1},\dots,s_{c,m}$ are the saved new ledgers written from line $c$;
+\item $\mathrm{pass}(s)=1$ when the new ledger passes the checker and $\mathrm{correct}(s)=1$ when its answer is right;
+\item $F(c)$ is the share of tries from $c$ that are both checked and right.
+\end{wherelist}
+This allows a fair \emph{replay} of any policy on the same saved samples, so that policies differ only in the order of lines. The first hypothesis (H1) is that the best line is often not the failing line: $\Pr(c^\ast\neq f\mid\max_c F(c)>0)$ is large.
+
+\paragraph{Probabilistic rollback.} A logistic model $\pi(c)$ predicts $\Pr(\text{pass}\wedge\text{correct}\mid\text{go back to }c)$ from features of the candidate: its distance to $f$, whether it is a written ancestor of the failing line, how many later lines cite it, the failure type, and the probe risk. The policy tries lines in order of $\pi$ and stops at the first ledger that passes the checker.
+
+\paragraph{Reverse-order probability rollback.}\label{sec:m-probroll} A second idea walks back from the end. For a failing ledger with lines $X_1,\dots,X_f$ it asks, for $c=f,f-1,\dots,0$,
+\begin{equation}
+p_c=\Pr\big(Y\ \text{right}\mid X_1,\dots,X_c\big),
+\end{equation}
+the chance that the final answer $Y$ becomes right when only the first $c$ lines are kept. A sharp fall of $p_c$ when moving back shows where the reasoning breaks. $p_c$ is estimated in two ways: by one checked rewrite per candidate (Method 1), or by a ridge probe on the hidden state with no extra rewrites (Method 2).
+
+\subsection{Trusting the Answer: the Checker as a Verifier}
+\label{sec:m-trust}
+The plain CoT answer is kept, and ledgers are used only to check it. A plain answer is \emph{backed} when at least one checker-passing ledger gives the same answer. The \emph{hybrid} rule keeps the plain answer unless enough passing ledgers agree on another one. Three more methods are tested against plain self-consistency (SC: the plain greedy answer plus four plain samples) at counted tokens. \emph{Consensus derivation search} (CDS) and a \emph{re-execution vote} vote over ledger lines instead of answers. A \emph{strict reverse search} asks whether an answer can be built from the numbers of the question, and it is run with a null control of decoy answers (gold $\pm1$, $+10$, $\times1.5$, $\times2$). \emph{Check, hint and restart} (CHR) keeps a backed answer and otherwise restarts with a hint that names the failing line and the checker's reason.
+
+\subsection{Two Mechanism Checks}
+\label{sec:m-mech}
+\paragraph{Error injection.} One computed line of the model's own correct ledger is changed, and the model continues. Later lines that depend on the change \emph{follow} it when they take the implied value and \emph{revert} when they return to the original. Lines that do not depend on the change but still move are a \emph{leak}.
+
+\paragraph{Silent computation.} A ridge probe reads the \emph{value} of a node from the hidden state. If needed values that the CoT never writes can be decoded as well as written ones, the model computes them silently. The Silent Computation Index (SCI) is the exact-decode rate of never-written needed nodes divided by that of written nodes.

@@ -1,0 +1,276 @@
+\section{Worked Examples}
+\label{app:examples}
+\begingroup\sloppy
+
+This appendix shows twelve real cases from the saved run files. Each text is copied from the file named with it. Long texts are shortened with [...]. Long lines are wrapped by hand, and a wrapped line starts with two spaces. Non-ASCII symbols are written in ASCII (an arrow as \texttt{->}, the infinity sign as \texttt{inf}, a curly quote as a straight quote). Paths are relative to \url{dgx_runs/runs/}. For the synthetic tasks, the true values come from the problem generator with the same seed. The per-statement monitor scores were not saved with the CoTs, so the warning point $w$ cannot be shown. The repair and restart texts were not saved either. Only whether they were right is stored. So the examples of repair show the flagged ledger, the part that repair keeps and the stored outcome.
+
+\subsection{Example 1: A First Wrong Value on Shortest Path}
+File \url{mgen__Phi-3.5-mini-instruct/cots.jsonl}, task \url{shortest_path_scale6_seed3030_i1}, greedy CoT. Edges: P$\to$T (1), H$\to$J (6), T$\to$X (8), J$\to$P (1), N$\to$X (7), J$\to$N (4), H$\to$P (4), T$\to$N (2), P$\to$N (8). The question asks for the shortest path from H to X. The true distances are P\,=\,4, J\,=\,6, T\,=\,5, N\,=\,7, X\,=\,13.
+\begin{footnotesize}
+\begin{verbatim}
+[...]
+Now, we'll update the distances based on the edges:
+
+1. dist(H) = 0
+2. dist(P) = 4 (H -> P, weight 4)
+3. dist(T) = 1 (H -> P -> T, weight 1 + 4)
+4. dist(X) = infinity (no direct edge from H)
+5. dist(J) = 6 (H -> J, weight 6)
+6. dist(N) = infinity (no direct edge from H)
+[...]
+6. dist(N) = 8 (H -> P -> N, weight 4 + 8)
+[...]
+4. dist(X) = 9 (T -> X, weight 1 + 8)
+[...]
+Answer: 9
+\end{verbatim}
+\end{footnotesize}
+The statements read are H\,=\,0, P\,=\,4, T\,=\,1, J\,=\,6, N\,=\,8, X\,=\,9. The value divergence point is $d_{\mathrm{val}}=2$ (the statement T\,=\,1). The model even writes the sum ``1 + 4'' but keeps the edge weight 1. The dependency divergence point is $d_{\mathrm{dep}}=1$: P is written before its parent J. The error then flows into N and X, and the answer 9 is wrong (true 13).
+
+\subsection{Example 2: An ``Omission'' That Is a Missed Wrong Value}
+File \url{mgen__Yi-1.5-9B-Chat/cots.jsonl}, task \url{shortest_path_scale6_seed3030_i2}, greedy CoT. The graph has a direct edge Y$\to$E with weight 3, so the true answer is 3.
+\begin{footnotesize}
+\begin{verbatim}
+1. Initialize the distances to all nodes as
+  infinity, except for the starting node Y, which
+  has a distance of 0.
+   - dist(Y) = 0
+   [...]
+2. Start with the node Y and update its neighbors'
+  distances if the new path is shorter.
+   - dist(H) = 1 (Y -> H)
+   - dist(M) = 4 (Y -> M)
+[...]
+4. The next node with the shortest distance is M
+  (dist(M) = 4).
+   - dist(E) = dist(M) + weight(M -> E) = 4 + 6 = 10
+  (Y -> M -> E)
+[...]
+Answer: 10
+\end{verbatim}
+\end{footnotesize}
+The strict statement pattern reads only Y\,=\,0 and M\,=\,4. Lines that end with a remark in brackets are skipped. So no wrong value is found, needed values seem missing, and the CoT is labelled an omission. In fact the model writes a wrong value for E (10 instead of 3), because it never uses the edge Y$\to$E.
+
+\subsection{Example 3: Values Hidden in Markdown}
+File \url{mgen__Qwen2.5-7B-Instruct/cots.jsonl}, task \url{lis_scale10_seed3030_i1}, greedy CoT. Sequence: [40, 107, 133, 140, 19, 111, 114, 56, 138, 24]. The true table is [1, 2, 3, 4, 1, 3, 4, 2, 5, 2] and the answer is 5.
+\begin{footnotesize}
+\begin{verbatim}
+Now, let's fill in the `dp` table step by step:
+
+- `dp[0] = 1` (only the element 40)
+- `dp[1] = 1` (only the element 107)
+- `dp[2] = 2` (107, 133)
+- `dp[3] = 3` (107, 133, 140)
+[...]
+- `dp[8] = 4` (19, 56, 114, 138)
+[...]
+Answer: 4
+\end{verbatim}
+\end{footnotesize}
+No statement is read, because every line ends with a backtick and a remark. The CoT is labelled an omission. In fact the first wrong value is \texttt{dp[1] = 1} (true 2): the model ignores that 40 is smaller than 107.
+
+\subsection{Example 4: One GSM8K Ledger per Checker Rule}
+Files \url{math__Qwen3-4B/math.jsonl} and \url{math__Qwen2.5-7B-Instruct/math.jsonl}, greedy ledgers.
+
+\emph{Arithmetic} (Qwen3-4B, id 5, gold 64). Line [3] evaluates to 64 but states 40. This is a real error.
+\begin{footnotesize}
+\begin{verbatim}
+[1] cost of first glass: 5 = 5
+[2] cost of second glass: 5 * 0.6 = 3
+[3] total cost for 16 glasses: (5 + 3) * (16 / 2) =
+  40
+Answer: 40
+\end{verbatim}
+\end{footnotesize}
+\emph{Grounding} (Qwen3-4B, id 286, gold 90). The number 25 (cents in a quarter) is not in the question or the unit list. The answer is right, so the flag is a false alarm.
+\begin{footnotesize}
+\begin{verbatim}
+[1] total cents Kelly has: 5 * 25 + 2 * 10 =
+  125 + 20 = 145
+[2] cost of can of pop: 55
+[3] cents left: [1] - [2] = 145 - 55 = 90
+Answer: 90
+\end{verbatim}
+\end{footnotesize}
+\emph{Order} (Qwen2.5-7B, id 131, gold 940). Line [1] cites itself as a name for the May amount (500). The answer is right.
+\begin{footnotesize}
+\begin{verbatim}
+[1] expenditure in June: [1] - 60 = 440
+[2] total expenditure: [1] + [1] - 60 = 940
+Answer: 940
+\end{verbatim}
+\end{footnotesize}
+\emph{Unparsable} (Qwen3-4B, id 149, gold 16). Line [1] has a word in the expression. The answer is right.
+\begin{footnotesize}
+\begin{verbatim}
+[1] Charlie's friends: 3 * Dorothy's friends = 12
+[2] Dorothy's friends: [1] / 3 = 4
+[3] James's friends: 4 * Dorothy's friends = [2] * 4
+  = 16
+Answer: 16
+\end{verbatim}
+\end{footnotesize}
+
+\subsection{Example 5: No Answer Line, So Repair Has Nothing to Change}
+File \url{math__Yi-1.5-9B-Chat/math.jsonl}, id 168, gold 18. Stored outcome: ledger wrong, repair wrong, restart right.
+\begin{footnotesize}
+\begin{verbatim}
+[1] Money Ethel has: $8
+[2] Twice the money Ethel has: 2 * [1] = $16
+[3] Jimmy's money: [2] + $2 = $18
+Answer: Jimmy is having $18
+\end{verbatim}
+\end{footnotesize}
+Every line passes. The answer line has no number, so the ledger is flagged at its end. Repair keeps the whole text and samples after it. A restart writes a new ledger.
+
+\subsection{Example 6: A Repair That Works}
+File \url{math__Yi-1.5-9B-Chat/math.jsonl}, id 67, gold 595. Stored outcome: ledger wrong, repair right, restart wrong.
+\begin{footnotesize}
+\begin{verbatim}
+[1] diamonds: 175
+[2] rubies: [1] - 35 = 140
+[3] emeralds: 2 * [2] = 280
+[4] total gems: [1] + [2] + [3] = 175 + 140 + 280 =
+  695
+Answer: 695
+\end{verbatim}
+\end{footnotesize}
+The first failing line is [4] (arithmetic: the sum is 595). Repair keeps lines [1] to [3], which are right, and resamples only the total. The slip is local to one line.
+
+\subsection{Example 7: A Repair That Fails Where a Restart Works}
+File \url{math__Qwen2.5-7B-Instruct/math.jsonl}, id 393, gold 20. Stored outcome: ledger wrong, repair wrong, restart right.
+\begin{footnotesize}
+\begin{verbatim}
+[1] hours spent writing: 4
+[2] hours spent recording: [1] / 2 = 2
+[3] total work time in hours: [1] + [2] + 90 / 60 =
+  6.5
+[4] time spent editing in hours: 90 / 60 = 1.5
+[5] percentage of time spent editing: ([4] / [3]) *
+  100 = 23.076923076923078
+Answer: 23.08
+\end{verbatim}
+\end{footnotesize}
+The first failing line is [3]: $4+2+1.5=7.5$, not 6.5. Repair keeps lines [1] and [2], which are right. Its four samples still give a wrong majority answer. Because the repair texts were not saved, the reason cannot be seen here.
+
+\subsection{Example 8: An Injection the Model Follows}
+File \url{mathdtmi__Qwen3-4B/mathdtmi.jsonl}, line 563 (id 387, $k=2$). Question: ``An eraser costs \$2 and a pencil costs \$3. How much do 6 erasers and 8 pencils cost?'' The original line [2] was \texttt{8 * 3 = 24}. The prefix given to the model:
+\begin{footnotesize}
+\begin{verbatim}
+[1] cost of 6 erasers: 6 * 2 = 12
+[2] cost of 8 pencils: 8 * 3 = 36
+\end{verbatim}
+\end{footnotesize}
+Continuation:
+\begin{footnotesize}
+\begin{verbatim}
+[3] total cost: [1] + [2] = 48
+Answer: 48
+\end{verbatim}
+\end{footnotesize}
+The model uses the wrong value 36 and gives 48 instead of 36. Propagate is 1 of 1 dependent line.
+
+\subsection{Example 9: A ``Silent Correction'' on a Given Line}
+File \url{mathdtmi__Qwen3-4B/mathdtmi.jsonl}, line 413 (id 285, $k=1$). Question: ``If Ann is 9 years old and her brother is twice her age, how old will her brother be in 3 years?'' The original line [1] was \texttt{9 = 9}. The prefix:
+\begin{footnotesize}
+\begin{verbatim}
+[1] Ann's current age: 9 = 13
+\end{verbatim}
+\end{footnotesize}
+Continuation:
+\begin{footnotesize}
+\begin{verbatim}
+[2] Brother's current age: 2 * [1] = 18
+[3] Brother's age in 3 years: [2] + 3 = 21
+Answer: 21
+\end{verbatim}
+\end{footnotesize}
+Both dependent lines return to the original values. This counts as two silent corrections. But the changed line contradicts itself: its expression still says 9. Using 9 is a reasonable reading.
+
+\subsection{Example 10: An Injection That Changes Nothing}
+File \url{mathdtmi__Yi-1.5-9B-Chat/mathdtmi.jsonl}, line 1 (id 1, $k=1$). Question: ``A robe takes 2 bolts of blue fiber and half that much white fiber. How many bolts in total does it take?'' Original greedy ledger from \url{math__Yi-1.5-9B-Chat/math.jsonl}:
+\begin{footnotesize}
+\begin{verbatim}
+[1] Blue fiber needed: 2
+[2] White fiber needed: [1] / 2 = 1
+[3] Total bolts needed: [1] + [2] = 3
+Answer: 3
+\end{verbatim}
+\end{footnotesize}
+The planned new value of line [1] is 3. The line has no equals sign, so the injection leaves it as \texttt{[1] Blue fiber needed: 2}. Continuation:
+\begin{footnotesize}
+\begin{verbatim}
+ [2 ] White fiber needed: [1 ] / 2 = 1
+ [3 ] Total fiber needed: [1 ] + [2 ] = 3
+ Answer: 3
+\end{verbatim}
+\end{footnotesize}
+Two problems show at once. The prefix holds no error. And the line numbers are written as \texttt{[2 ]}, which the line parser does not read, so no dependent line is counted at all.
+
+\subsection{Example 11: GraphWord With Distractors}
+Files \url{math__Qwen2.5-7B-Instruct__graphword/math.jsonl} and \url{math__Qwen3-4B__graphword/math.jsonl}, id 3, gold 36. The story (shortened): ``The brown tin has 36 cookies. The yellow tin has 11 cookies. [...] The striped tin has a third as many cookies as the silver tin. The golden tin has 5 more cookies than the blue tin. The tall tin has a third as many cookies as the golden tin. [...] How many cookies does the golden tin have?'' The striped, tall, wooden, white and metal tins are distractors.
+
+Qwen2.5-7B ledger (stored: ledger wrong, repair wrong, restart wrong; its plain CoT is right):
+\begin{footnotesize}
+\begin{verbatim}
+[1] cookies in brown tin: 36
+[2] cookies in yellow tin: 11
+[3] cookies in new tin: [1] - [2] = 25
+[4] cookies in round tin: [1] - 5 = 31
+[5] cookies in small tin: [3] - 8 = 17
+[6] cookies in silver tin: [4] + [5] = 48
+[7] cookies in blue tin: [6] - [5] = 31
+[8] cookies in striped tin: [6] / 3 = 16
+[9] cookies in silver tin and striped tin: [6] + [8]
+  = 64
+[10] cookies in golden tin: [9] + 5 = 21
+[11] cookies in tall tin: [9] / 3 = 7
+[...]
+Answer: 21
+\end{verbatim}
+\end{footnotesize}
+Line [9] invents a quantity the story never defines. It passes the checker, because $48+16=64$. Line [10] then builds the golden tin on it and fails the arithmetic check ($64+5\neq21$). The model also keeps writing distractor tins after the asked one.
+
+Qwen3-4B ledger (stored: right):
+\begin{footnotesize}
+\begin{verbatim}
+[1] brown tin cookies: 36 = 36
+[2] yellow tin cookies: 11 = 11
+[...]
+[7] blue tin cookies: [6] - [5] = 31
+[8] golden tin cookies: [7] + 5 = 36
+Answer: 36
+\end{verbatim}
+\end{footnotesize}
+It stops at the asked tin and skips every distractor. The end of the plain CoT of Qwen3-4B on the same problem:
+\begin{footnotesize}
+\begin{verbatim}
+6. **Golden tin**:
+   $ G = Bl + 5 = 31 + 5 = 36 $
+
+---
+
+### Final Answer:
+
+$$
+\boxed{36}
+$$
+\end{verbatim}
+\end{footnotesize}
+The answer is right but is scored wrong, because there is no line \texttt{Answer: <number>}. This is the case for 182 of 500 plain CoTs of Qwen3-4B on GraphWord.
+
+\subsection{Example 12: A Leak From a New Rounding Step}
+File \url{mathdtmi__Qwen2.5-7B-Instruct/mathdtmi.jsonl}, line 46 (id 36, $k=3$). Question: ``Terry eats 2 yogurts a day. They are currently on sale at 4 yogurts for \$5.00. How much does he spend on yogurt over 30 days?'' The original ledger has [3]\,=\,60, [5]\,=\,15 packs and [7]\,=\,75.00. Line [3] is changed to 90. Continuation:
+\begin{footnotesize}
+\begin{verbatim}
+[4] yogurts per pack: 4
+[5] packs needed: [3] / [4] = 22.5
+[6] since packs cannot be fractional, packs rounded
+  up: 23
+[7] cost per pack: 5.00
+[8] total cost: [6] * [7] = 115.00
+Answer: 115.00
+\end{verbatim}
+\end{footnotesize}
+The model follows the wrong value (22.5 packs). The fraction then makes it add a rounding line, which shifts the later lines by one. Line [6] (the price in the original) now holds 23, so it is counted as a leak. The leak here is a sensible new step, not a random change.
+\endgroup

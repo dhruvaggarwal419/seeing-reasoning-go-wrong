@@ -1,0 +1,75 @@
+\begin{table}[!htbp]
+\caption{Check, hint and restart (CHR) against plain self-consistency (SC: the plain greedy answer and four plain samples) on all five maths sets, held-out problems (odd ids). Tokens per problem in brackets. CHR$-$SC: paired difference with a 95\% bootstrap interval. Result: worse when the interval is below zero, tie when it includes zero. Tag share / acc.: share of plain answers backed by a checker-passing ledger, and their accuracy. Over the 30 runs CHR is worse in 13, ties in 17 and is never better.}
+\label{tab:chr30}
+\centering
+\renewcommand{\arraystretch}{1.55}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|l|c|c|c|c|c|c|c|}
+\hline
+Model & Set & $n$ & Plain & SC (tok) & CHR (tok) & CHR$-$SC [CI] & Result & Tag share / acc. \\
+\hline
+Qwen3-4B & GSM8K & 250 & 0.924 & 0.940 (1252) & 0.844 (1015) & \shortstack{\rule{0pt}{2.4ex}-0.096\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.136, -0.056]}} & worse & 0.72 / 0.98 \\
+\hline
+Qwen3-4B & GSM-Hard & 250 & 0.764 & 0.796 (1577) & 0.780 (1240) & \shortstack{\rule{0pt}{2.4ex}-0.016\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.064, +0.032]}} & tie & 0.65 / 0.94 \\
+\hline
+Qwen3-4B & SVAMP & 150 & 0.907 & 0.933 (624) & 0.887 (563) & \shortstack{\rule{0pt}{2.4ex}-0.047\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.093, +0.000]}} & tie & 0.81 / 0.98 \\
+\hline
+Qwen3-4B & ASDiv & 250 & 0.976 & 0.976 (409) & 0.952 (450) & \shortstack{\rule{0pt}{2.4ex}-0.024\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.048, +0.000]}} & tie & 0.90 / 1.00 \\
+\hline
+Qwen3-4B & GraphWord & 250 & 0.984 & 0.992 (1982) & 0.852 (1470) & \shortstack{\rule{0pt}{2.4ex}-0.140\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.188, -0.100]}} & worse & 0.77 / 1.00 \\
+\hline
+Qwen3-8B & GSM8K & 250 & 0.948 & 0.964 (1357) & 0.880 (1041) & \shortstack{\rule{0pt}{2.4ex}-0.084\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.124, -0.048]}} & worse & 0.79 / 0.97 \\
+\hline
+Qwen3-8B & GSM-Hard & 250 & 0.792 & 0.800 (1661) & 0.800 (1211) & \shortstack{\rule{0pt}{2.4ex}+0.000\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.044, +0.040]}} & tie & 0.71 / 0.95 \\
+\hline
+Qwen3-8B & SVAMP & 150 & 0.913 & 0.933 (857) & 0.913 (590) & \shortstack{\rule{0pt}{2.4ex}-0.020\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.067, +0.020]}} & tie & 0.85 / 0.96 \\
+\hline
+Qwen3-8B & ASDiv & 250 & 0.972 & 0.976 (604) & 0.960 (482) & \shortstack{\rule{0pt}{2.4ex}-0.016\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.044, +0.008]}} & tie & 0.92 / 0.99 \\
+\hline
+Qwen3-8B & GraphWord & 250 & 0.988 & 0.992 (2025) & 0.924 (1486) & \shortstack{\rule{0pt}{2.4ex}-0.068\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.100, -0.036]}} & worse & 0.83 / 1.00 \\
+\hline
+Qwen2.5-7B & GSM8K & 250 & 0.912 & 0.936 (1155) & 0.900 (944) & \shortstack{\rule{0pt}{2.4ex}-0.036\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.068, -0.008]}} & worse & 0.81 / 0.96 \\
+\hline
+Qwen2.5-7B & GSM-Hard & 250 & 0.756 & 0.772 (1384) & 0.752 (1121) & \shortstack{\rule{0pt}{2.4ex}-0.020\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.052, +0.016]}} & tie & 0.66 / 0.90 \\
+\hline
+Qwen2.5-7B & SVAMP & 150 & 0.893 & 0.927 (753) & 0.900 (551) & \shortstack{\rule{0pt}{2.4ex}-0.027\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.073, +0.020]}} & tie & 0.83 / 0.98 \\
+\hline
+Qwen2.5-7B & ASDiv & 250 & 0.976 & 0.972 (640) & 0.964 (452) & \shortstack{\rule{0pt}{2.4ex}-0.008\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.028, +0.008]}} & tie & 0.93 / 0.98 \\
+\hline
+Qwen2.5-7B & GraphWord & 250 & 0.980 & 0.992 (1505) & 0.896 (1449) & \shortstack{\rule{0pt}{2.4ex}-0.096\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.132, -0.060]}} & worse & 0.66 / 1.00 \\
+\hline
+Phi-3.5-mini & GSM8K & 250 & 0.844 & 0.884 (1406) & 0.840 (1470) & \shortstack{\rule{0pt}{2.4ex}-0.044\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.084, -0.004]}} & worse & 0.80 / 0.92 \\
+\hline
+Phi-3.5-mini & GSM-Hard & 250 & 0.696 & 0.732 (1588) & 0.728 (1838) & \shortstack{\rule{0pt}{2.4ex}-0.004\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.036, +0.024]}} & tie & 0.60 / 0.91 \\
+\hline
+Phi-3.5-mini & SVAMP & 150 & 0.907 & 0.907 (904) & 0.873 (1007) & \shortstack{\rule{0pt}{2.4ex}-0.033\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.073, +0.007]}} & tie & 0.81 / 0.98 \\
+\hline
+Phi-3.5-mini & ASDiv & 250 & 0.956 & 0.964 (796) & 0.968 (673) & \shortstack{\rule{0pt}{2.4ex}+0.004\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.020, +0.028]}} & tie & 0.89 / 0.98 \\
+\hline
+Phi-3.5-mini & GraphWord & 250 & 0.984 & 0.988 (1729) & 0.964 (1722) & \shortstack{\rule{0pt}{2.4ex}-0.024\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.044, -0.008]}} & worse & 0.81 / 0.99 \\
+\hline
+Yi-1.5-9B & GSM8K & 250 & 0.884 & 0.900 (1186) & 0.848 (1059) & \shortstack{\rule{0pt}{2.4ex}-0.052\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.088, -0.020]}} & worse & 0.79 / 0.95 \\
+\hline
+Yi-1.5-9B & GSM-Hard & 250 & 0.700 & 0.732 (1347) & 0.724 (1300) & \shortstack{\rule{0pt}{2.4ex}-0.008\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.044, +0.024]}} & tie & 0.66 / 0.90 \\
+\hline
+Yi-1.5-9B & SVAMP & 150 & 0.893 & 0.887 (729) & 0.907 (628) & \shortstack{\rule{0pt}{2.4ex}+0.020\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.020, +0.067]}} & tie & 0.84 / 0.94 \\
+\hline
+Yi-1.5-9B & ASDiv & 250 & 0.952 & 0.972 (601) & 0.952 (512) & \shortstack{\rule{0pt}{2.4ex}-0.020\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.044, -0.004]}} & worse & 0.89 / 0.99 \\
+\hline
+Yi-1.5-9B & GraphWord & 250 & 0.988 & 0.996 (1391) & 0.972 (1416) & \shortstack{\rule{0pt}{2.4ex}-0.024\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.048, -0.004]}} & worse & 0.90 / 1.00 \\
+\hline
+Mistral-7B & GSM8K & 250 & 0.584 & 0.688 (1214) & 0.620 (1368) & \shortstack{\rule{0pt}{2.4ex}-0.068\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.116, -0.020]}} & worse & 0.42 / 0.92 \\
+\hline
+Mistral-7B & GSM-Hard & 250 & 0.436 & 0.516 (1419) & 0.464 (1606) & \shortstack{\rule{0pt}{2.4ex}-0.052\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.100, +0.000]}} & tie & 0.29 / 0.93 \\
+\hline
+Mistral-7B & SVAMP & 150 & 0.680 & 0.780 (863) & 0.707 (961) & \shortstack{\rule{0pt}{2.4ex}-0.073\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.147, +0.000]}} & tie & 0.53 / 0.97 \\
+\hline
+Mistral-7B & ASDiv & 250 & 0.860 & 0.884 (629) & 0.888 (607) & \shortstack{\rule{0pt}{2.4ex}+0.004\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.028, +0.036]}} & tie & 0.80 / 0.95 \\
+\hline
+Mistral-7B & GraphWord & 250 & 0.360 & 0.588 (2418) & 0.424 (3071) & \shortstack{\rule{0pt}{2.4ex}-0.164\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.228, -0.096]}} & worse & 0.12 / 0.90 \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}

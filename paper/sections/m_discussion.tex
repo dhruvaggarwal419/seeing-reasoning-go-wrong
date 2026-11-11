@@ -1,0 +1,36 @@
+\section{Discussion}
+\label{sec:discussion}
+
+The results are mixed, so this section does three things in order. It explains why the results differ (Section~\ref{sec:why}). It reports the audit that changed earlier numbers (Section~\ref{sec:corrections}). It then states what a reader should and should not conclude (Sections~\ref{sec:implications} and~\ref{sec:limits}). Each explanation is backed by numbers and by a test of the most obvious other explanation in Online Appendix~G.
+
+\subsection{Why the Results Differ}
+\label{sec:why}
+\paragraph{Why the probe beats the PRM at early warning.}\label{sec:why-prm} The PRM score of line $t$ depends only on lines 1 to $t$, and the coming error is not written yet. Even the line just before the error is ranked almost at chance by the PRM. The probe reads the state that will produce the next line. The alternative that the probe wins only because it is trained on the checker's labels is ruled out: the confidence combo is trained on the same labels and lines and reaches only 0.55 to 0.69. On finished ledgers the PRM sees the whole solution and is far better than the checker (0.88 to 0.95 against 0.64 to 0.81).
+
+\paragraph{Why the monitor is strong for some models and weak for others.} For five models, wrong values are written with \emph{more} confidence than right ones, so token confidence points the wrong way and only the hidden state helps. Mistral-7B is the only model whose wrong statements have higher entropy, so its confidence combo is already the best of all models, and it also makes about three times as many arithmetic slips per line as any other model. A hint that names the failing line gains nothing for it (0.11 with and without).
+
+\paragraph{Why a restart is so strong.} A restart removes every possible cause at once. The best line to go back to is often earlier than the failing line (five of six models), so the failing line is a symptom of an earlier choice. Even the oracle cut just before the first wrong value does not beat a restart. A learned order has little signal because the fix rate of a single line is low (often below 0.3) and noisy with four samples.
+
+\paragraph{Why ledger methods lose to self-consistency.} Writing a ledger costs accuracy for every model, so every method that lets a ledger answer replace a free answer inherits this cost. CDS also breaks on large numbers, where its search space explodes. The checker sees only arithmetic, grounding and order. It cannot see a wrong plan or a correct computation of the wrong quantity, which a trained PRM can.
+
+\subsection{Corrections Found by the Study's Own Audit}
+\label{sec:corrections}
+While the runs were going on, an analysis of the saved texts and a second look at the code found seven measurement problems. The audit is part of the result, because it changed what the study can claim. Table~\ref{tab:corr} gives the numbers before and after. Four earlier claims are withdrawn: that omissions dominate the failures, that going back to the warned statement gains 0.21, that the ledger helps Qwen3-4B on GraphWord, and that models differ strongly in how much they use their written steps. The seven problems were: (1) an answer parser that missed \texttt{\textbackslash boxed\{N\}} and answer sentences; (2) an error-injection code that also changed given numbers and could not read \texttt{[2 ]}; (3) a token budget that favoured late cuts; (4) a strict statement reader that counted unreadable statements as omissions; (5) a hinted-restart estimate from one sample per arm, with intervals that ignored that one problem gives several failures; (6) a checker that skipped lines written as \texttt{[1 ]} and passed a ledger with no checkable line, which changes the verdict of 331 of 88,800 saved ledgers (0.37\%); and (7) a probe layer chosen on the test half. Details of every fix are in Online Appendix~H.
+
+\input{tables/tab_corr}
+
+\subsection{Implications}
+\label{sec:implications}
+\begin{enumerate}
+\item Answer with plain CoT and use ledgers as a verifier. Report the verified tag next to the answer, and the verified-correct rate next to accuracy whenever steps can be checked.
+\item When a ledger fails, restart rather than repair. A hint that names the failing line may help, but its effect is small and model-dependent.
+\item A hidden-state probe is a cheap early warning, but it must be trained for each task and its threshold must be set out of fold.
+\item Studies of repair should report the true fix rate of each line, as in Section~\ref{sec:res-best}. A method that cannot beat a restart at an equal budget does not repair anything.
+\end{enumerate}
+
+\subsection{Threats to Validity and Limitations}
+\label{sec:limits}
+\emph{Labels from the checker.} On public maths sets the step labels come from the checker, not from humans. It can flag acceptable lines and miss real errors. No human check of a random sample of flagged and unflagged ledgers was made, so its exact error rate is not known. \emph{Single seed and many cells.} Each experiment is run once with fixed seeds, bootstrap intervals cover the variation over test problems but not over sampling seeds, and no correction for multiple comparisons is applied, so single significant cells should be read as indications. \emph{Clustered items.} The rollback and cut-point studies have several items per problem, so item-level intervals are too narrow. For the hinted restart, intervals over problems include zero. \emph{Models.} Six models between 4 and 9 billion parameters are tested. Larger, gated and long-thinking reasoning models are not covered. The equal-budget cut-point rerun covers two models, and Qwen3-8B has no GSM8K hidden states. \emph{Baselines not run.} ThinkPRM, graph-based verification and self-localization methods (Table~\ref{tab:baselines}) were not run, so the claim of the best baseline holds only for the baselines that were run. \emph{GraphWord} states its rules in computation order and is easier than real word problems. \emph{Hardware.} Runs used two kinds of GPU and two libraries, and batched generation is not fully deterministic. \emph{Task scope.} The monitor must be trained for each task family, and MATH-500 is not used because the checker handles only numeric answers.
+
+\subsection{Ethics, Broader Impact and Future Work}
+Only public models and public or synthetic data are used, no personal data are collected and no human labels are needed. The main positive use is safer use of LLMs where a wrong step matters, such as education or data analysis. Two risks are stated. A checker can give false confidence, since a ledger that passes can still have a wrong plan. And error injection shows how a model reacts to a wrong value in its own context, which could be misused to steer a model. The injection here is a small, documented change used only for measurement. Three directions follow. First, \emph{better estimates of where to go back}: the oracle line gains about 6 points, so more rewrites per candidate or a probe trained on far more failures may make the reverse-order rule pay off. Second, \emph{a checker that sees plans}, by adding a small PRM or the structural diagnosis of the reverse search. Third, \emph{hinted restarts on more problems}, so that intervals over whole problems become narrow enough to decide.

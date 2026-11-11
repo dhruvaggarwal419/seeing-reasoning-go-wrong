@@ -1,0 +1,244 @@
+\section{Further Analysis of Model Differences}
+\label{sec:why}
+
+The results change a lot from one model to the next. Section~\ref{sec:mech} explains the main results with a fixed pattern of observation, explanation, evidence and test. This section adds further analyses. Each part takes one experiment and looks for the cause in the saved files: the synthetic chain-of-thought (CoT) texts with their labels, the GSM8K and GraphWord ledgers, the error-injection continuations and the summary files. All numbers come from \texttt{paper/analysis.py}, which reads these files and runs no model. Six models give six points, so every correlation below is a pattern and not a law. When a statement is a guess it is marked as a \emph{hypothesis}. The search also found four measurement problems in the pipeline. They change the reading of some results, and they are reported here in full.
+
+\subsection{Monitor Strength and Repair Benefit}
+\label{sec:why-monitor}
+Table~\ref{tab:why-mon} puts the monitor and the first repair study side by side. The monitor gain is the area under the ROC curve (AUROC) of the probe minus the AUROC of the confidence combination, with a 95\% bootstrap confidence interval (CI).
+
+The pattern is clear in the ranks. For Qwen3-4B, Qwen3-8B and Phi-3.5-mini the CI of the gain lies above zero. For these three models the warned resample beats a full restart (0.57 against 0.46, 0.76 against 0.60 and 0.23 against 0.19). For Qwen2.5-7B and Yi-1.5-9B the CI includes zero. For both, the restart wins (0.48 against 0.41 and 0.27 against 0.22). Mistral-7B breaks the pattern. Its gain is $-0.03$, yet the warned resample beats the restart (0.11 against 0.03). Its base accuracy on this set is 0.08 on 36 CoTs, so the difference rests on about three right answers. It should be read as noise. The larger second study first seemed to agree. In its first run the warned point of Qwen3-4B gained 0.21 [0.15, 0.29]. The token-budget confound below explains that gain, and the equal-budget rerun removes it (Table~\ref{tab:mint3}).
+
+Two further facts limit this reading. First, the sets are small (36 to 101 CoTs), and for Qwen3-4B a random cut scores highest of all (0.73). Second, the monitor is not the only factor. The oracle cut, which needs no monitor, also fails to beat a restart for Qwen2.5-7B (0.48 against 0.48) and Yi-1.5-9B (0.23 against 0.27). It beats a restart for Qwen3-4B by 0.14 and for Qwen3-8B by 0.10. So for Qwen2.5-7B and Yi-1.5-9B even a perfect pointer to the first wrong value would not help. Going back to any point of their own CoT is worth less than a fresh sample. The Spearman rank correlation between the monitor gain and the oracle advantage over restart is 0.66 over the six models.
+
+\emph{A token budget confound.} The last column of Table~\ref{tab:why-mon} shows how many wrong answers hit the generation limit (1,024 tokens for LIS and 1,536 for shortest path). For Qwen3-4B 94\% of wrong answers on the two training families are cut off by the limit, and for Qwen3-8B 90\%. On LIS, 297 of 300 test CoTs of each Qwen3 model are cut off, and LIS accuracy is only 0.04 and 0.03. For the other models the share is between 6\% and 37\%. Every repair continuation gets up to 1,536 new tokens after its prefix. So a late cut point gives a long CoT more room to finish than a restart does. This matches the second study for Qwen3-4B. Pooled over all cut policies, its accuracy is 0.28 when the cut lies in the first fifth of the CoT and between 0.56 and 0.60 for every later fifth. This analysis raised the \emph{hypothesis} that the gain of the warned point for the Qwen3 models came from the extra token budget, not from finding the error. The rerun with an equal total budget confirmed it. The warned cut of Qwen3-4B now gains \res{m3-warn-Qwen3-4B} \res{m3ci-warn-Qwen3-4B}, and even the oracle cut gains only \res{m3-val_cut-Qwen3-4B}. The Spearman correlation between the share of cut-off wrong answers and the monitor gain is 0.83. This leaves a second \emph{hypothesis} open: the Qwen3 probe may partly detect a long CoT that is heading for the limit.
+
+\begin{table}[!htbp]
+\caption{Monitor strength against repair benefit on the training families (LIS and shortest path), greedy test CoTs. Gain: probe AUROC minus confidence-combination AUROC with 95\% CI. FA: false alarms on fully correct CoTs at 10\% training false positives. Repair columns give accuracy after each policy on the same warned set of $n$ CoTs. Or.$-$Rst.: oracle minus restart. Cut off: share of wrong answers (all test CoTs of the two families) that hit the token limit.}
+\label{tab:why-mon}
+\centering
+\renewcommand{\arraystretch}{1.55}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|c|c|c|c|}
+\hline
+Model & Probe & Combo & Gain [95\% CI] & FA & $n$ & Base & Warned & Restart & Random & Oracle & Or.$-$Rst. & Cut off \\
+\hline
+Qwen3-4B & 0.74 & 0.60 & \shortstack{\rule{0pt}{2.4ex}0.14\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[0.08, 0.19]}} & 0.31 & 37 & 0.51 & 0.57 & 0.46 & 0.73 & 0.59 & 0.14 & 0.94 \\
+\hline
+Qwen3-8B & 0.70 & 0.59 & \shortstack{\rule{0pt}{2.4ex}0.11\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[0.05, 0.17]}} & 0.48 & 70 & 0.53 & 0.76 & 0.60 & 0.71 & 0.70 & 0.10 & 0.90 \\
+\hline
+Phi-3.5-mini & 0.70 & 0.60 & \shortstack{\rule{0pt}{2.4ex}0.10\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[0.04, 0.18]}} & 0.83 & 57 & 0.18 & 0.23 & 0.19 & 0.14 & 0.21 & 0.02 & 0.12 \\
+\hline
+Qwen2.5-7B & 0.63 & 0.59 & 0.04 [$-0.03$, 0.12] & 0.78 & 56 & 0.38 & 0.41 & 0.48 & 0.45 & 0.48 & 0.00 & 0.37 \\
+\hline
+Yi-1.5-9B & 0.60 & 0.58 & 0.02 [$-0.05$, 0.10] & 0.59 & 101 & 0.19 & 0.22 & 0.27 & 0.21 & 0.23 & $-0.04$ & 0.23 \\
+\hline
+Mistral-7B & 0.61 & 0.63 & $-0.03$ [$-0.10$, 0.06] & 0.57 & 36 & 0.08 & 0.11 & 0.03 & 0.08 & 0.06 & 0.03 & 0.06 \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\emph{Why Qwen2.5-7B and Yi-1.5-9B prefer a restart.} Two pieces of evidence point the same way. Their probes are close to the confidence signals, so the warned point is often in the wrong place. Their oracle cut is also no better than a restart. In the second study for Qwen2.5-7B, going back two statements before the warning gains 0.13, the same as a restart (0.14), while the warned point itself gains only 0.05. \emph{Hypothesis:} for these models the cause of the error lies well before the first wrong value, so any prefix that keeps the cause keeps the error. The dependency data partly support this for Qwen2.5-7B. On the same set, 89\% of its wrong CoTs contain a skipped dependency, against 40\% for Qwen3-4B. The data do not support it for Yi-1.5-9B in a clear way.
+
+\subsection{Why Entropy Is Weak or Below Chance}
+Table~\ref{tab:why-conf} compares token confidence at wrong and right value statements inside the same diverging CoTs. For five of six models the mean entropy at a wrong statement is \emph{lower} than at a right one (for Qwen3-4B 0.051 against 0.076, for Yi-1.5-9B 0.097 against 0.127). The lowest token log-probability tells the same story. It is higher at wrong statements for all six models. So the models write wrong values with more confidence than right ones. A detector that treats low confidence as a warning therefore points the wrong way. This explains the entropy AUROC below 0.5 for Phi-3.5-mini (0.46), Yi-1.5-9B (0.44) and Mistral-7B (0.40). Mistral-7B is the only model whose wrong statements have higher entropy (0.189 against 0.176), but its gap is small.
+
+There is a second effect. The statements one to three steps before the first wrong value (the positive class of the monitor) have higher entropy than the statements of fully correct CoTs for every model (for Qwen2.5-7B 0.161 against 0.062). But the negative class also holds early statements of CoTs that go wrong later and statements of CoTs that end wrong for other reasons. These mix the two groups, and the AUROC stays near 0.5. \emph{Hypothesis:} entropy measures how hard the next token is to choose, while most errors here are a wrong choice of what to compute, which the model makes with confidence. The entropy for the synthetic tasks also uses only the top five token probabilities, which compresses the range.
+
+\begin{table}[!htbp]
+\caption{Token confidence at value statements of diverging CoTs (test split). Ent.: mean token entropy. LP: lowest token log-probability in the statement. W: wrong statements. R: right statements. AUC: AUROC of entropy and of the negative lowest log-probability as early-warning scores.}
+\label{tab:why-conf}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|c|c|c|c|c|c|c|}
+\hline
+Model & Ent. W & Ent. R & LP W & LP R & AUC ent. & AUC LP \\
+\hline
+Qwen3-4B & 0.051 & 0.076 & $-0.88$ & $-1.08$ & 0.59 & 0.60 \\
+\hline
+Qwen3-8B & 0.060 & 0.092 & $-0.87$ & $-1.07$ & 0.52 & 0.51 \\
+\hline
+Qwen2.5-7B & 0.074 & 0.121 & $-1.00$ & $-1.21$ & 0.50 & 0.49 \\
+\hline
+Phi-3.5-mini & 0.095 & 0.115 & $-1.15$ & $-1.30$ & 0.46 & 0.48 \\
+\hline
+Yi-1.5-9B & 0.097 & 0.127 & $-1.21$ & $-1.44$ & 0.44 & 0.44 \\
+\hline
+Mistral-7B & 0.189 & 0.176 & $-1.37$ & $-1.59$ & 0.40 & 0.39 \\
+\hline
+\end{tabular}
+\end{adjustbox}}
+\end{table}
+
+\subsection{Failure Anatomy by Model, Family and Size}
+\label{sec:why-anatomy}
+The Results section reports that omissions make up most wrong answers. A look at the CoT texts shows that this label needs care. The value statements are read with a strict pattern: a line must end with a plain integer after the last equals sign. Many CoTs write their values in other forms. Qwen-family models put them in markdown code, as in \texttt{`dp[1] = 1` (only the element 107)}. Yi-1.5-9B adds a remark, as in \texttt{dist(H) = 1 (Y -> H)}. Phi-3.5-mini and Mistral-7B often print the whole table on one line or write program code. None of these lines is read. A CoT with no statement read at all is then labelled an omission, even when its values are wrong (Appendix~\ref{app:examples}, Examples~2 and~3).
+
+Table~\ref{tab:why-anat} splits the omissions. Between 33\% (Yi-1.5-9B) and 60\% (Qwen2.5-7B) of all wrong answers come from CoTs with no statement read. Omissions where some statements are read and a needed value is truly missing are only 4\% to 14\%. A more tolerant reader for LIS strips markdown and trailing remarks and keeps the last value written for each cell. With it, a wrong value is the most common LIS failure for Qwen2.5-7B (0.65 of wrong answers, against 0.05 with the strict reader), Qwen3-8B (0.45 against 0.27) and Yi-1.5-9B (0.49 against 0.42). For Phi-3.5-mini (0.74) and Mistral-7B (0.91) most wrong LIS answers still have no per-cell statement, because these models fill the table in one line or in code. So the claim ``most failures are omissions'' holds only for the strict reader. With a tolerant reader, wrong values and missing per-step work are of similar size, and the balance depends on the model's writing style.
+
+The token limit adds a third cause for the Qwen3 models. On LIS nearly all their CoTs are cut off (Section~\ref{sec:why-monitor}), so a needed value is missing because the text ends, not because a step is skipped.
+
+\emph{Family and size.} With the strict reader, wrong values dominate shortest path for Qwen2.5-7B (0.80), Phi-3.5-mini (0.83) and Yi-1.5-9B (0.67), and omissions dominate LIS for every model. The share of omissions grows with problem size in most cells. For Qwen3-4B on shortest path it rises from 0.50 at 6 nodes to 0.62 at 9 and 0.77 at 12, and the number of wrong answers rises from 16 to 40 to 86 of 100. For Phi-3.5-mini on LIS it rises from 0.66 at length 10 to 0.97 at length 30. Longer problems mean longer CoTs, which are more often cut off or written in a compact form. Circuit value is almost solved by every model (accuracy 0.82 to 1.00), so it adds little to the anatomy.
+
+\emph{Where the first wrong value falls.} From the saved explain files, the first wrong value sits at a relative depth of 0.49 to 0.56 of the graph for every model. Its in-degree is close to the average node (0.95 to 1.22 times the mean). So first errors are not concentrated at the start, the end, or at nodes with many inputs. Qwen2.5-7B has the highest ratio (1.22). This fits its many wrong values on shortest path, where a node with several incoming edges needs a minimum over several sums. The skipped-dependency rate (SDR), the share of statements written before one of their parents, is 0.11 for both Qwen3 models and 0.19 to 0.27 for the rest. When a CoT has both kinds of divergence, the skipped dependency comes first in 65\% (Qwen3-4B) and 67\% (Qwen3-8B) of cases, but only in 30\% (Mistral-7B) to 52\% (Yi-1.5-9B) for the others. The mean symptom--cause gap is 1.37 and 1.72 statements for the Qwen3 models and 0.27 to 1.02 for the rest.
+
+\begin{table}[!htbp]
+\caption{Anatomy of wrong answers on the exact-graph test set. Strict: labels as used in the Results section. No stmt.: share of wrong answers whose CoT has no value statement read by the strict pattern. Partial: some statements read but a needed value missing. LIS WV: share of wrong LIS answers with a wrong value, with the strict reader and with a tolerant reader that strips markdown and trailing remarks. SDR: skipped-dependency rate. Cut off: share of wrong LIS answers that hit the 1,024-token limit.}
+\label{tab:why-anat}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|c|}
+\hline
+Model & Wrong & Omission (strict) & Wrong value (strict) & No stmt. & Partial & LIS WV (strict) & LIS WV (tolerant) & LIS cut off & SDR \\
+\hline
+Qwen3-4B & 431 & 0.65 & 0.34 & 0.53 & 0.12 & 0.36 & 0.42 & 1.00 & 0.11 \\
+\hline
+Qwen3-8B & 390 & 0.60 & 0.36 & 0.46 & 0.14 & 0.27 & 0.45 & 1.00 & 0.11 \\
+\hline
+Qwen2.5-7B & 473 & 0.64 & 0.33 & 0.60 & 0.04 & 0.05 & 0.65 & 0.55 & 0.19 \\
+\hline
+Phi-3.5-mini & 512 & 0.49 & 0.50 & 0.44 & 0.04 & 0.16 & 0.25 & 0.15 & 0.27 \\
+\hline
+Yi-1.5-9B & 494 & 0.46 & 0.52 & 0.33 & 0.14 & 0.42 & 0.49 & 0.36 & 0.24 \\
+\hline
+Mistral-7B & 586 & 0.67 & 0.32 & 0.59 & 0.08 & 0.07 & 0.09 & 0.02 & 0.27 \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Why the Ledger Seemed to Help Qwen3-4B on GraphWord}
+\label{sec:why-gw}
+The headline numbers say that the ledger raises Qwen3-4B on GraphWord from 0.624 to 0.808, while it lowers Qwen2.5-7B from 0.966 to 0.650. The texts show that the first half of this is a scoring artifact.
+
+\emph{Qwen3-4B.} The plain answer is read from a line \texttt{Answer: <number>}. Of the 188 plain answers of Qwen3-4B scored wrong on GraphWord, 182 have no such line. They end with \verb|\boxed{36}| under a heading ``Final Answer''. When the boxed number is also accepted, plain accuracy is 0.980, not 0.624. The same happens on GSM8K (0.854 to 0.922) and GSM-Hard (0.694 to 0.782). So on GraphWord the ledger does not help Qwen3-4B. It lowers accuracy from 0.980 to 0.808, as it does for Qwen2.5-7B. Mistral-7B has a related problem. It often writes the answer as a sentence (``Answer: John is 515 miles from home''). A lenient reader raises its GSM8K plain accuracy from 0.444 to 0.590. Apart from Qwen3-4B and Mistral-7B, the models change by at most 0.024.
+
+\emph{Why the ledger hurts both models on GraphWord.} Table~\ref{tab:why-gw} lists the checker flags. GraphWord ledgers are long (8.4 to 8.9 lines on average, against about 5 on GSM8K). Most lines cite earlier lines only by number, as in \texttt{[6] cookies in large tin: [5] + [4] = 88}. On such lines Qwen2.5-7B fails the arithmetic check on 11.0\% of 3,268 lines, and Qwen3-4B on 4.5\% of 3,056 lines. The line above is a real case: lines [5] and [4] hold 40 and 38, so the value should be 78. Of the 130 arithmetic flags of Qwen2.5-7B, 111 carry a value that is wrong for the container named on the line, so most are real errors. Qwen2.5-7B also invents combined quantities that the story never defines, such as ``silver tin and striped tin'', and builds later lines on them (Example~11). \emph{Hypothesis:} the ledger makes the model recall each value by its line number, without the value in view. Qwen2.5-7B is worse at this lookup than Qwen3-4B. In free text the two models reach 0.966 and 0.980.
+
+\emph{Order flags of Qwen2.5-7B are mostly format slips.} Qwen2.5-7B has 99 order flags on GraphWord. In 94 of them the first line already fails, and in 97 the value is right for the container. In 52 the line cites itself, as in \texttt{[1] stamps in the green album: [1] * 3 = 93}. In 30 more it puts a number from the story in brackets. The model uses \texttt{[j]} as a name for a story quantity it never wrote as a line. Half of these ledgers (53 of 99) still reach the right answer. Qwen3-4B never does this on GraphWord. It writes the given numbers as their own lines first, as in \texttt{[1] brown tin cookies: 36 = 36}.
+
+\begin{table}[!htbp]
+\caption{Plain CoT and ledger on GraphWord (500 problems). Plain (lenient) also accepts a boxed answer. Flags give the count of ledgers flagged by each rule and, in brackets, how many of them still have the right answer. Arith.\ fail per line: arithmetic failures among lines that cite earlier lines without restating values.}
+\label{tab:why-gw}
+\centering
+\scriptsize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|c|}
+\hline
+Model & Plain (strict) & Plain (lenient) & No answer line & Ledger & Repair & Restart & Arithmetic flags & Order flags & Arith.\ fail per line \\
+\hline
+Qwen3-4B & 0.624 & 0.980 & 182 & 0.808 & 0.818 & 0.822 & 104 (23) & 0 & 0.045 \\
+\hline
+Qwen2.5-7B & 0.966 & 0.966 & 1 & 0.650 & 0.680 & 0.718 & 130 (39) & 99 (53) & 0.110 \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Checker Failure Types and What They Mean}
+Table~\ref{tab:why-chk} gives the GSM8K flags by rule. The share of flagged ledgers that still have the right answer shows what each rule catches.
+
+\emph{Arithmetic} flags are mostly real errors. Only 12\% (Mistral-7B, 19 of 155) to 40\% (Qwen2.5-7B, 21 of 52) of these ledgers are right. Mistral-7B has almost three times as many arithmetic flags as any other model (155 against at most 57), and its GSM8K plain accuracy is the lowest (0.444).
+
+\emph{Grounding} flags are mostly false alarms. They are right in 77\% (Qwen3-4B) to 88\% (Qwen3-8B) of cases for the Qwen3 models. A typical case uses world knowledge that is not in the question, such as 25 cents in a quarter or 0.125 gallons in a pint (Example~4). The list of unit constants cannot cover all such facts.
+
+\emph{Unparsable} flags are lines with algebra or words in the expression, such as \texttt{3 * Dorothy's friends = 12} or \texttt{11H = 88000}. They are right in 100\% (Qwen2.5-7B, 13 of 13) and 92\% (Qwen3-8B) of cases. For Mistral-7B only 25\% are right. Phi-3.5-mini (45) and Mistral-7B (77) produce the most, which shows that they follow the ledger format less closely.
+
+\emph{Order} flags are rare except for Qwen2.5-7B (50) and Yi-1.5-9B (18). For Qwen2.5-7B, 22 of the 50 cite their own line and 5 put a question number in brackets. The same habit as on GraphWord appears. Of these 50 ledgers, 35 are right. Qwen2.5-7B also has the most format slips that the checker repairs, such as \texttt{[12]} for the number 12 (23 ledgers).
+
+\emph{No answer} flags appear only for Yi-1.5-9B (8) and Mistral-7B (5). Yi-1.5-9B writes ``Answer: [3]'' or ``Answer: Jimmy is having \$18'' (Example~5).
+
+So the flag rate mixes two things: real slips (arithmetic) and format habits (grounding, unparsable, order). The model ranking by flag rate is therefore partly a ranking by how well each model follows the format. \emph{Hypothesis:} a checker that reports only arithmetic flags as errors and treats the rest as warnings would separate right from wrong ledgers better. This needs a test.
+
+\begin{table}[!htbp]
+\caption{GSM8K checker flags by rule (500 problems). Each cell: number of ledgers whose first failing line fails this rule, and in brackets how many of them still have the right answer. Last column: flagged ledgers with an arithmetic flag where only repair is right / only restart is right.}
+\label{tab:why-chk}
+\centering
+\scriptsize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|}
+\hline
+Model & Arithmetic & Grounding & Order & Unparsable & No answer & Repair acc. & Restart acc. & Arith.: repair only / restart only \\
+\hline
+Qwen3-4B & 43 (10) & 22 (17) & 3 (3) & 20 (12) & 0 & 0.802 & 0.798 & 3 / 3 \\
+\hline
+Qwen3-8B & 56 (22) & 17 (15) & 2 (1) & 12 (11) & 0 & 0.832 & 0.844 & 2 / 9 \\
+\hline
+Qwen2.5-7B & 52 (21) & 16 (9) & 50 (35) & 13 (13) & 0 & 0.812 & 0.844 & 0 / 9 \\
+\hline
+Phi-3.5-mini & 57 (22) & 24 (16) & 8 (5) & 45 (30) & 0 & 0.786 & 0.780 & 7 / 8 \\
+\hline
+Yi-1.5-9B & 48 (16) & 33 (23) & 18 (8) & 35 (20) & 8 (0) & 0.754 & 0.778 & 6 / 9 \\
+\hline
+Mistral-7B & 155 (19) & 41 (13) & 9 (0) & 77 (19) & 5 (0) & 0.420 & 0.488 & 7 / 34 \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Error Injection: Which Models Follow Their Own Steps}
+\label{sec:why-psl}
+The saved summaries suggest large differences. Phi-3.5-mini silently returns to the original value in 51\% of cases and Qwen3-4B in only 26\%. A check of the continuations shows that these numbers measure the injection code more than the models. Table~\ref{tab:why-psl} shows the effect of three fixes.
+
+\emph{Problem 1: many injections change nothing.} The injection replaces the number after the last equals sign of the chosen line. A line that gives a number from the question without an equals sign, such as \texttt{[1] Blue fiber needed: 2}, is left as it was. The prefix then holds no error, and the model naturally writes the original values. These cases count as silent corrections. They are 11\% of injections for Qwen3-4B but 39\% for Qwen2.5-7B, 44\% for Mistral-7B, 48\% for Phi-3.5-mini and 50\% for Yi-1.5-9B. The models that seem to ``revert'' most are the ones that write fewer equals signs.
+
+\emph{Problem 2: Yi-1.5-9B writes ``[2 ]''.} After a prefix, Yi-1.5-9B writes the line numbers with a space, as in \texttt{[2 ] White fiber needed: [1 ] / 2 = 1}. The line parser does not accept the space. Only 12 of its 324 continuations contain a line that the parser reads. The saved hit and revert rates of Yi-1.5-9B therefore rest on 6 injections, and its leak rate of 0.67 rests on 3 injections with 4 changed lines in total. Yi-1.5-9B does not rewrite the whole ledger. Only 1 of its 324 continuations starts again from line [1]. Phi-3.5-mini does this most often (26 of 223), then Qwen2.5-7B (4 of 632), and the other models never do. When the space is accepted, the rates of Yi-1.5-9B rest on 321 injections. Yi-1.5-9B also changes its final answer in 15.5\% of the injections that changed nothing. All other models do so in at most 0.6\%. So its continuation after a prefix is not the same as its own greedy ledger.
+
+\emph{Problem 3: a changed given line contradicts itself.} The Qwen3 models write a given number as \texttt{9 = 9}. The injection turns this into \texttt{9 = 13}. The expression still says 9, and the models then use 9. On such lines the Qwen3 models return to the original value in 50\% and 55\% of cases. This is a reasonable reading of a self-contradicting line, not a sign that the model ignores its steps.
+
+\emph{What remains.} On injections into computed lines (lines with an expression that cites earlier values), every model follows its own written steps. The propagate rate is 0.78 to 0.89 and the silent correction rate is 0.002 to 0.06. The final answer follows the corrupted value in 61\% (Mistral-7B) to 85\% (Qwen3-8B) of cases. The answer changes in 94\% to 99\% of cases. The leak rate is not small. Lines that do not depend on the changed line still change in 9\% (Qwen3-8B) to 35\% (Yi-1.5-9B) of cases. Over all injections that changed the prefix, between 19\% and 54\% of the leaked values equal the value of another line in the same ledger. This points to renumbered or merged lines. In other cases the wrong value creates a new need, such as rounding 22.5 packs up to 23, which the original ledger did not have.
+
+\emph{The rerun.} The fixed injection code was then run again for all six models on GSM8K and for two on GraphWord (Table~\ref{tab:psl2}). It injects only into computed lines and reads \texttt{[2 ]}. The new follow rates are \res{psl2-hit-range} and the revert rates \res{psl2-rev-range}. They are a little lower than the offline reanalysis above, because the rerun also counts lines that the model writes in a new order. The conclusion is the same: every model follows its written computed steps.
+
+\emph{Revert and plain accuracy.} With the saved rates the Spearman correlation between the revert rate and GSM8K plain accuracy is $-0.43$. On computed lines it is $-0.54$, and with the lenient plain accuracy it is $-0.60$. With the space fix but before splitting given and computed lines it is $+0.20$. The sign and size change with each cleaning step. With six points a correlation must exceed about 0.89 in size to reach the 5\% level. So this study finds no reliable link between how often a model reverts and how accurate it is.
+
+\begin{table}[!htbp]
+\caption{Error injection on GSM8K, before and after three fixes. Saved: rates in the summary files. No-op: injections that left the prefix unchanged. Computed lines: injections into lines with an expression that cites earlier lines, with the Yi-1.5-9B line format accepted. $n$: injections with at least one dependent line written again. Given lines: injections into lines of the form \texttt{9 = 9} (Qwen3 only).}
+\label{tab:why-psl}
+\centering
+\scriptsize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|c|c|}
+\hline
+Model & Injections & Saved hit / revert / leak & No-op & $n$ computed & Hit & Revert & Leak & Answer follows & $n$ given & Revert (given) \\
+\hline
+Qwen3-4B & 735 & 0.59 / 0.26 / 0.21 & 0.11 & 435 & 0.88 & 0.006 & 0.17 & 0.83 & 206 & 0.50 \\
+\hline
+Qwen3-8B & 789 & 0.54 / 0.37 / 0.10 & 0.26 & 413 & 0.89 & 0.002 & 0.09 & 0.85 & 123 & 0.55 \\
+\hline
+Qwen2.5-7B & 632 & 0.53 / 0.41 / 0.10 & 0.39 & 383 & 0.87 & 0.033 & 0.17 & 0.79 & 0 & -- \\
+\hline
+Phi-3.5-mini & 223 & 0.45 / 0.51 / 0.17 & 0.48 & 115 & 0.87 & 0.061 & 0.33 & 0.64 & 0 & -- \\
+\hline
+Yi-1.5-9B & 324 & 0.50 / 0.50 / 0.67 & 0.50 & 158 & 0.81 & 0.004 & 0.35 & 0.70 & 3 & -- \\
+\hline
+Mistral-7B & 373 & 0.44 / 0.45 / 0.15 & 0.44 & 208 & 0.78 & 0.022 & 0.25 & 0.61 & 0 & -- \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Silent Computation: Qwen3 Against the Others}
+The Silent Computation Index (SCI) on LIS is 0.04 for Qwen3-4B and 0.02 for Qwen3-8B, but between 0.51 and 0.60 for the other four models. The ratio hides what drives it. For the Qwen3 models the value probe reads written values well (0.88 and 0.73 exact). For the others it is weak (0.37 to 0.47 exact). A ratio with a weak denominator is not informative. A simple baseline makes this clear. LIS values are small integers, and the most common training value (2) matches 15\% to 30\% of the never-written values. The other models decode never-written values at 19\% to 27\%, which is at the level of this constant guess. So their high SCI does not show silent computation. It shows a probe that guesses small numbers. The Qwen3 models decode never-written values at 4\% and 2\%, below the constant guess. Their probe reads the value at the statement it sits on, so it gives the written value and not the missing one.
+
+\emph{Hypothesis:} the Qwen3 hidden states carry the current written value in a cleaner form than the other models. This would also fit their stronger early-warning probe. The never-written sets are small for some models (20 values for Mistral-7B, 49 for Qwen2.5-7B), so these rates are noisy.
+
+\subsection{When a Restart Beats Repair}
+The continuations of the synthetic repair runs were not saved. So for the synthetic tasks only the summary evidence of Section~\ref{sec:why-monitor} is available. For GSM8K and GraphWord the flagged ledgers are saved, together with whether repair and restart were right. Three causes are visible.
+
+\emph{The kept prefix already holds an error that passes the checker.} On GraphWord the true value of every container is known, so the lines before the first flag can be checked. For Qwen2.5-7B arithmetic flags, repair is right in only 2 of 22 cases where an earlier line already has a wrong value, and in 38 of 108 cases where all earlier lines are right. A line can pass the checker and still be wrong for the story, for example when it cites the wrong line and does the arithmetic correctly. Repair keeps such a line. A restart does not.
+
+\emph{The flag is on the last line or after it.} For Yi-1.5-9B all 8 ``no answer'' ledgers fail repair and 6 of them are fixed by a restart. The failing point is the end of the text, so the repair keeps the whole ledger, including the line \texttt{Answer: [3]}, and has nothing left to change.
+
+\emph{Arithmetic slips favour restart for weaker models.} Among arithmetic flags, cases where only the restart is right outnumber cases where only the repair is right for Qwen2.5-7B (9 to 0), Qwen3-8B (9 to 2) and Mistral-7B (34 to 7). For Qwen3-4B (3 to 3) and Phi-3.5-mini (7 to 8) the two tie. A success of repair looks like Example~6. Yi-1.5-9B writes $175+140+280=695$ in the last line, and resampling only that line fixes it. \emph{Hypothesis:} repair helps when the slip is local to one line, as in this case. Restart helps when the slip comes from a wrong plan, which the kept prefix carries along.
+
+\subsection{Summary of the Causes}
+Four causes explain most of the differences between models. (i) The apparent advantage of the warned repair for the Qwen3 models came from a token-budget confound. At an equal budget no model gains from going back to the warning. (ii) Wrong values are written with high confidence, so entropy cannot warn. (iii) Several reported differences come from how text is read: a strict statement pattern, an answer line that some models do not write, a line format with a space, and an injection that does nothing on lines without an equals sign. (iv) After these fixes, all six models follow their own written steps on computed lines. The differences between models then lie in the leak rate and in how well each model follows the ledger format, not in whether they use their steps.

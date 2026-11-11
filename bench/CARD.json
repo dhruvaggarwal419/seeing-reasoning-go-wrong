@@ -1,0 +1,35 @@
+{
+ "total": 504000,
+ "unique_prompts": 503751,
+ "duplicate_prompts": 249,
+ "shards": 84,
+ "per_family_scale": {
+  "arithmetic|4": 28000,
+  "arithmetic|6": 28000,
+  "arithmetic|8": 28000,
+  "circuit_value|6": 28000,
+  "circuit_value|10": 28000,
+  "circuit_value|14": 28000,
+  "edit_distance|8": 28000,
+  "edit_distance|12": 28000,
+  "edit_distance|16": 28000,
+  "linear_equation|2": 28000,
+  "linear_equation|3": 28000,
+  "linear_equation|4": 28000,
+  "lis|10": 28000,
+  "lis|20": 28000,
+  "lis|30": 28000,
+  "shortest_path|6": 28000,
+  "shortest_path|9": 28000,
+  "shortest_path|12": 28000
+ },
+ "per_family": {
+  "arithmetic": 84000,
+  "circuit_value": 84000,
+  "edit_distance": 84000,
+  "linear_equation": 84000,
+  "lis": 84000,
+  "shortest_path": 84000
+ },
+ "made": "2026-10-09 07:21:03"
+}

@@ -1,0 +1,590 @@
+{
+ "math__Qwen2.5-7B-Instruct__asdiv": {
+  "chosen_K": 25,
+  "chosen_lambda": 1.0,
+  "n_test": 250,
+  "cds": 0.944,
+  "reexec_vote": 0.956,
+  "majority": 0.948,
+  "verified": 0.952,
+  "greedy": 0.956,
+  "plain": 0.976,
+  "any_sample_right": 0.972,
+  "cds_minus_majority": {
+   "mean": -0.004,
+   "ci": [
+    -0.028,
+    0.024
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.008,
+   "ci": [
+    -0.032,
+    0.016
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.008,
+   "ci": [
+    -0.004,
+    0.024
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.004,
+   "ci": [
+    -0.012,
+    0.02
+   ]
+  },
+  "cds_right_when_no_sample_right": 2,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen2.5-7B-Instruct__svamp": {
+  "chosen_K": 25,
+  "chosen_lambda": 2.0,
+  "n_test": 150,
+  "cds": 0.8466666666666667,
+  "reexec_vote": 0.8333333333333334,
+  "majority": 0.86,
+  "verified": 0.8666666666666667,
+  "greedy": 0.82,
+  "plain": 0.8933333333333333,
+  "any_sample_right": 0.8933333333333333,
+  "cds_minus_majority": {
+   "mean": -0.013333333333333334,
+   "ci": [
+    -0.04,
+    0.006666666666666667
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.02,
+   "ci": [
+    -0.05333333333333334,
+    0.013333333333333334
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": -0.02666666666666667,
+   "ci": [
+    -0.06,
+    0.0
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": -0.03333333333333333,
+   "ci": [
+    -0.07333333333333333,
+    0.006666666666666667
+   ]
+  },
+  "cds_right_when_no_sample_right": 3,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen3-4B__asdiv": {
+  "chosen_K": 25,
+  "chosen_lambda": 4.0,
+  "n_test": 250,
+  "cds": 0.924,
+  "reexec_vote": 0.94,
+  "majority": 0.94,
+  "verified": 0.94,
+  "greedy": 0.936,
+  "plain": 0.976,
+  "any_sample_right": 0.948,
+  "cds_minus_majority": {
+   "mean": -0.016,
+   "ci": [
+    -0.04,
+    0.004
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.016,
+   "ci": [
+    -0.04,
+    0.004
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.0,
+   "ci": [
+    -0.012,
+    0.012
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.0,
+   "ci": [
+    -0.012,
+    0.012
+   ]
+  },
+  "cds_right_when_no_sample_right": 2,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen3-4B__svamp": {
+  "chosen_K": 25,
+  "chosen_lambda": 0.5,
+  "n_test": 150,
+  "cds": 0.8666666666666667,
+  "reexec_vote": 0.88,
+  "majority": 0.8533333333333334,
+  "verified": 0.8666666666666667,
+  "greedy": 0.84,
+  "plain": 0.9066666666666666,
+  "any_sample_right": 0.86,
+  "cds_minus_majority": {
+   "mean": 0.013333333333333334,
+   "ci": [
+    -0.02,
+    0.04666666666666667
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": 0.0,
+   "ci": [
+    -0.04,
+    0.04
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.02666666666666667,
+   "ci": [
+    -0.006666666666666667,
+    0.06666666666666667
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.013333333333333334,
+   "ci": [
+    -0.02666666666666667,
+    0.05333333333333334
+   ]
+  },
+  "cds_right_when_no_sample_right": 5,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen2.5-7B-Instruct__graphword": {
+  "chosen_K": 15,
+  "chosen_lambda": 4.0,
+  "n_test": 250,
+  "cds": 0.776,
+  "reexec_vote": 0.812,
+  "majority": 0.776,
+  "verified": 0.772,
+  "greedy": 0.652,
+  "plain": 0.98,
+  "any_sample_right": 0.82,
+  "cds_minus_majority": {
+   "mean": 0.0,
+   "ci": [
+    -0.036,
+    0.036
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": 0.004,
+   "ci": [
+    -0.04,
+    0.048
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.036,
+   "ci": [
+    -0.004,
+    0.076
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.04,
+   "ci": [
+    -0.008,
+    0.088
+   ]
+  },
+  "cds_right_when_no_sample_right": 14,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Phi-3.5-mini-instruct": {
+  "chosen_K": 50,
+  "chosen_lambda": 4.0,
+  "n_test": 250,
+  "cds": 0.796,
+  "reexec_vote": 0.828,
+  "majority": 0.82,
+  "verified": 0.796,
+  "greedy": 0.748,
+  "plain": 0.844,
+  "any_sample_right": 0.896,
+  "cds_minus_majority": {
+   "mean": -0.024,
+   "ci": [
+    -0.056,
+    0.004
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": 0.0,
+   "ci": [
+    -0.032,
+    0.032
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.008,
+   "ci": [
+    -0.008099999999999994,
+    0.028
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.032,
+   "ci": [
+    0.004,
+    0.06
+   ]
+  },
+  "cds_right_when_no_sample_right": 1,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen2.5-7B-Instruct": {
+  "chosen_K": 50,
+  "chosen_lambda": 4.0,
+  "n_test": 250,
+  "cds": 0.8,
+  "reexec_vote": 0.788,
+  "majority": 0.824,
+  "verified": 0.828,
+  "greedy": 0.76,
+  "plain": 0.912,
+  "any_sample_right": 0.912,
+  "cds_minus_majority": {
+   "mean": -0.024,
+   "ci": [
+    -0.0481,
+    0.0
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.028,
+   "ci": [
+    -0.06,
+    0.004
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": -0.036,
+   "ci": [
+    -0.064,
+    -0.008
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": -0.04,
+   "ci": [
+    -0.076,
+    -0.008
+   ]
+  },
+  "cds_right_when_no_sample_right": 1,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen2.5-7B-Instruct__gsm_hard": {
+  "chosen_K": 50,
+  "chosen_lambda": 0.5,
+  "n_test": 250,
+  "cds": 0.5,
+  "reexec_vote": 0.756,
+  "majority": 0.756,
+  "verified": 0.744,
+  "greedy": 0.692,
+  "plain": 0.756,
+  "any_sample_right": 0.76,
+  "cds_minus_majority": {
+   "mean": -0.256,
+   "ci": [
+    -0.316,
+    -0.192
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.244,
+   "ci": [
+    -0.304,
+    -0.188
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.0,
+   "ci": [
+    -0.028,
+    0.024
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.012,
+   "ci": [
+    -0.02,
+    0.044
+   ]
+  },
+  "cds_right_when_no_sample_right": 5,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen3-4B__graphword": {
+  "chosen_K": 15,
+  "chosen_lambda": 0.5,
+  "n_test": 250,
+  "cds": 0.884,
+  "reexec_vote": 0.96,
+  "majority": 0.856,
+  "verified": 0.856,
+  "greedy": 0.824,
+  "plain": 0.984,
+  "any_sample_right": 0.84,
+  "cds_minus_majority": {
+   "mean": 0.028,
+   "ci": [
+    0.0,
+    0.056
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": 0.028,
+   "ci": [
+    0.0,
+    0.056
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.104,
+   "ci": [
+    0.064,
+    0.144
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.104,
+   "ci": [
+    0.068,
+    0.144
+   ]
+  },
+  "cds_right_when_no_sample_right": 16,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Mistral-7B-Instruct-v0.3": {
+  "chosen_K": 50,
+  "chosen_lambda": 4.0,
+  "n_test": 250,
+  "cds": 0.536,
+  "reexec_vote": 0.548,
+  "majority": 0.532,
+  "verified": 0.512,
+  "greedy": 0.412,
+  "plain": 0.584,
+  "any_sample_right": 0.66,
+  "cds_minus_majority": {
+   "mean": 0.004,
+   "ci": [
+    -0.024,
+    0.032
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": 0.024,
+   "ci": [
+    -0.02,
+    0.068
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.016,
+   "ci": [
+    -0.012,
+    0.048
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.036,
+   "ci": [
+    -0.008,
+    0.08
+   ]
+  },
+  "cds_right_when_no_sample_right": 10,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen3-8B": {
+  "chosen_K": 50,
+  "chosen_lambda": 2.0,
+  "n_test": 250,
+  "cds": 0.832,
+  "reexec_vote": 0.84,
+  "majority": 0.84,
+  "verified": 0.836,
+  "greedy": 0.808,
+  "plain": 0.948,
+  "any_sample_right": 0.872,
+  "cds_minus_majority": {
+   "mean": -0.008,
+   "ci": [
+    -0.036,
+    0.02
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.004,
+   "ci": [
+    -0.032,
+    0.024
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.0,
+   "ci": [
+    -0.028,
+    0.032
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.004,
+   "ci": [
+    -0.024,
+    0.032
+   ]
+  },
+  "cds_right_when_no_sample_right": 4,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Yi-1.5-9B-Chat": {
+  "chosen_K": 50,
+  "chosen_lambda": 2.0,
+  "n_test": 250,
+  "cds": 0.804,
+  "reexec_vote": 0.832,
+  "majority": 0.824,
+  "verified": 0.82,
+  "greedy": 0.744,
+  "plain": 0.884,
+  "any_sample_right": 0.884,
+  "cds_minus_majority": {
+   "mean": -0.02,
+   "ci": [
+    -0.048,
+    0.008
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.016,
+   "ci": [
+    -0.052,
+    0.02
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.008,
+   "ci": [
+    -0.012099999999999994,
+    0.028
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.012,
+   "ci": [
+    -0.016,
+    0.04
+   ]
+  },
+  "cds_right_when_no_sample_right": 2,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen3-4B__gsm_hard": {
+  "chosen_K": 50,
+  "chosen_lambda": 4.0,
+  "n_test": 250,
+  "cds": 0.516,
+  "reexec_vote": 0.776,
+  "majority": 0.748,
+  "verified": 0.752,
+  "greedy": 0.708,
+  "plain": 0.764,
+  "any_sample_right": 0.76,
+  "cds_minus_majority": {
+   "mean": -0.232,
+   "ci": [
+    -0.292,
+    -0.176
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.236,
+   "ci": [
+    -0.29209999999999997,
+    -0.18
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": 0.028,
+   "ci": [
+    0.0,
+    0.056
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": 0.024,
+   "ci": [
+    -0.008,
+    0.056
+   ]
+  },
+  "cds_right_when_no_sample_right": 5,
+  "cds_new_answer_rate": 0.0
+ },
+ "math__Qwen3-4B": {
+  "chosen_K": 50,
+  "chosen_lambda": 2.0,
+  "n_test": 250,
+  "cds": 0.772,
+  "reexec_vote": 0.784,
+  "majority": 0.8,
+  "verified": 0.804,
+  "greedy": 0.748,
+  "plain": 0.924,
+  "any_sample_right": 0.824,
+  "cds_minus_majority": {
+   "mean": -0.028,
+   "ci": [
+    -0.06,
+    0.0
+   ]
+  },
+  "cds_minus_verified": {
+   "mean": -0.032,
+   "ci": [
+    -0.064,
+    0.0
+   ]
+  },
+  "reexec_vote_minus_majority": {
+   "mean": -0.016,
+   "ci": [
+    -0.044,
+    0.012
+   ]
+  },
+  "reexec_vote_minus_verified": {
+   "mean": -0.02,
+   "ci": [
+    -0.048,
+    0.008
+   ]
+  },
+  "cds_right_when_no_sample_right": 6,
+  "cds_new_answer_rate": 0.0
+ }
+}

@@ -1,0 +1,161 @@
+\section{Prompts and the Ledger Checker}
+\label{app:prompts}
+
+This appendix gives every prompt word for word, as written in the code, and the exact rules of the ledger checker. Text in angle brackets, such as \textless{}question\textgreater{}, marks a slot that the code fills.
+
+\newenvironment{appprompt}{\begin{list}{}{\setlength{\leftmargin}{0.8em}\setlength{\rightmargin}{0pt}\setlength{\topsep}{3pt}}\item[]\raggedright\footnotesize\ttfamily}{\end{list}}
+\newcommand{\slot}[1]{\textrm{\textless{}\textit{#1}\textgreater{}}}
+
+\subsection{How a Prompt Is Sent}
+Every prompt is one user message passed through the chat template of the model, with no system message. For the Qwen3 models the template is called with thinking mode switched off. When a run continues an existing text (a cut CoT, a repaired ledger or an injected error), that text is added after the template as the start of the assistant turn, and the model continues it. The tokenizer, chat template and weights are those of each model's Hugging Face release.
+
+\subsection{Exact-Graph Families}
+The six family prompts come from \texttt{code/src/task\_gen.py} (first four) and \texttt{code/src/new\_families.py} (last two).
+
+\emph{Arithmetic.}
+\begin{appprompt}
+Evaluate this arithmetic expression under modulo-11 arithmetic (all intermediate results must be reduced mod 11, and division means multiplication by the modular inverse):\\[2pt]
+\slot{expression}\\[2pt]
+Think step by step, showing each intermediate simplification, and then give the final answer as a single integer between 0 and 10 on the last line in the form 'Answer: \textless{}number\textgreater{}'.
+\end{appprompt}
+
+\emph{Linear system.}
+\begin{appprompt}
+Solve this system of \slot{n} linear equations under modulo-11 arithmetic (all values and divisions are mod 11):\\[2pt]
+\slot{equations joined by "; "}\\[2pt]
+Think step by step (e.g. using Gaussian elimination), showing each intermediate simplified system, and then give the final answer as the solution values in order, comma-separated, on the last line in the form 'Answer: \textless{}v1\textgreater{},\textless{}v2\textgreater{},...'.
+\end{appprompt}
+
+\emph{LIS.}
+\begin{appprompt}
+Find the length of the Longest Increasing Subsequence (LIS) of this sequence:\\[2pt]
+\slot{sequence as a Python list}\\[2pt]
+Think step by step (e.g. building a DP table where dp[i] is the LIS length ending at index i), and then give the final answer as a single integer on the last line in the form 'Answer: \textless{}number\textgreater{}'.
+\end{appprompt}
+
+\emph{Edit distance.}
+\begin{appprompt}
+Find the edit distance (minimum number of single-character insertions, deletions, or substitutions) between these two strings:\\[2pt]
+String 1: \slot{string 1}\\
+String 2: \slot{string 2}\\[2pt]
+Think step by step (e.g. building a DP table where dp[i][j] is the edit distance between the first i characters of String 1 and the first j characters of String 2), and then give the final answer as a single integer on the last line in the form 'Answer: \textless{}number\textgreater{}'.
+\end{appprompt}
+
+\emph{Shortest path.}
+\begin{appprompt}
+A directed acyclic graph has these weighted edges, listed in no particular order:\\[2pt]
+\slot{one line per edge: U -> V (weight w)}\\[2pt]
+Find the length of the shortest path from \slot{source} to \slot{target}.\\[2pt]
+Think step by step: compute dist(X), the shortest distance from \slot{source} to each node X, writing each as a line 'dist(X) = \textless{}number\textgreater{}', and then give the final answer as a single integer on the last line in the form 'Answer: \textless{}number\textgreater{}'.
+\end{appprompt}
+
+\emph{Circuit value.}
+\begin{appprompt}
+A Boolean circuit has these input values: \slot{x1 = 0, x2 = 1, ...}.\\
+Its gates are listed below in no particular order (AND, OR, XOR take two inputs; NOT takes one; every value is 0 or 1):\\[2pt]
+\slot{one line per gate: G3 = AND(G1, x2)}\\[2pt]
+What is the value of gate \slot{output gate}?\\[2pt]
+Think step by step: evaluate the gates one at a time, writing each as a line '\textless{}gate\textgreater{} = \textless{}0 or 1\textgreater{}', and then give the final answer on the last line in the form 'Answer: 0' or 'Answer: 1'.
+\end{appprompt}
+
+\emph{Order hint.} The constant \texttt{ORDER\_HINT} in \texttt{code/fb\_core.py} is appended to a family prompt in the order-hint condition of an earlier pipeline (\texttt{code/pipeline.py}). No run of that pipeline is reported in this paper. Its text, after a blank line, is:
+\begin{appprompt}
+Important: compute the values in the order the computation needs them. Write each intermediate value on its own line, and only after every value it depends on.
+\end{appprompt}
+
+\subsection{Repair Prompts on Exact-Graph Tasks}
+All repair policies reuse the family prompt. Warned resample, random cut, the oracle cuts and every cut of the second repair study give the CoT text up to the end of the chosen statement, followed by a line break, as the start of the assistant turn. A restart gives no assistant text. Warned verify gives the CoT up to the warned statement, a line break and then this sentence and a line break:
+\begin{appprompt}
+Let me double-check the values so far before continuing.
+\end{appprompt}
+The disagreement signal gives the CoT up to the end of the current statement and a line break, and samples four continuations of at most 48 tokens.
+
+\subsection{Maths Prompts}
+\emph{Plain prompt} (\texttt{PLAIN} in \texttt{code/fb\_math.py}):
+\begin{appprompt}
+Solve the problem step by step. End with a line 'Answer: \textless{}number\textgreater{}'.\\[2pt]
+Problem: \slot{question}
+\end{appprompt}
+
+\emph{Ledger prompt} (\texttt{LEDGER} in \texttt{code/fb\_math.py}):
+\begin{appprompt}
+Solve the problem. Write your reasoning as a numbered ledger, one computation per line, in the form\\
+{[k]} what this value is: arithmetic expression = value\\
+In an expression use only numbers that appear in the problem or earlier lines written as [j]. Use only + - * / and parentheses. End with a line 'Answer: \textless{}number\textgreater{}'.\\[2pt]
+Example problem: A shop sells pens in boxes of 12. Mia buys 3 boxes and gives 7 pens to her brother. She then shares the rest equally with her 2 friends and herself. How many pens does each person get?\\
+Example ledger:\\
+{[1]} pens bought: 3 * 12 = 36\\
+{[2]} pens left after giving to brother: [1] - 7 = 29\\
+{[3]} people sharing: 2 + 1 = 3\\
+{[4]} pens per person: [2] / [3] = 9.666666666666666\\
+Answer: 9.67\\[2pt]
+Problem: \slot{question}
+\end{appprompt}
+The same ledger prompt is used for GSM8K, SVAMP, ASDiv, GSM-Hard and GraphWord. Repair gives the greedy ledger up to the start of the first failing line as the start of the assistant turn. Error injection gives the passing ledger up to and including the changed line, with a line break. The changed line keeps its expression and gets the new value after its last equals sign.
+
+\emph{Rollback hint} (\texttt{HINT} in \texttt{code/fb\_rollback.py}). In the hinted rollback tries this text is appended to the ledger prompt, where \slot{c} is the line number gone back to:
+\begin{appprompt}
+Note: an earlier attempt at this problem went wrong at line [\slot{c}] or after it. Recompute from line [\slot{c}] on, carefully checking every number.
+\end{appprompt}
+It follows the problem after a blank line. The ledger lines before line \slot{c} are given as the start of the assistant turn.
+
+\emph{Restart hint} (\texttt{HINT\_RESTART} in \texttt{code/fb\_rollback.py}, and \texttt{HINT\_FAIL} in \texttt{code/fb\_chr.py}, used by CHR). \slot{k} is the first failing line and \slot{why} the checker's reason (arithmetic, number-source, line-order, format or final-answer). No ledger prefix is given:
+\begin{appprompt}
+Note: an earlier attempt at this problem made a mistake at line [\slot{k}] (\slot{why} check failed). Solve the whole problem again from the start, carefully checking every number.
+\end{appprompt}
+When the greedy ledger passes but does not back the plain answer, CHR uses instead (\texttt{HINT\_UNVER}):
+\begin{appprompt}
+Note: an earlier attempt at this problem gave an answer that could not be verified. Solve the whole problem again from the start, carefully checking every number.
+\end{appprompt}
+
+\emph{Reason hint} (\texttt{HINT\_REASON} in \texttt{code/fb\_rollback.py}). The ledger lines before the failing line are given as the start of the assistant turn:
+\begin{appprompt}
+Note: an earlier attempt went wrong at line [\slot{k}]: the \slot{why} check failed there. Recompute from line [\slot{k}] on, carefully checking every number.
+\end{appprompt}
+
+\subsection{Input to the Process Reward Model}
+Qwen2.5-Math-PRM-7B receives three chat messages, formatted with its own chat template without a generation prompt (\texttt{code/fb\_prm.py}):
+\begin{itemize}
+\item system: \texttt{Please reason step by step, and put your final answer within \textbackslash boxed\{\}.}
+\item user: the question;
+\item assistant: the ledger lines, each one exactly as written (from its start to the end of its line), joined by the special token \texttt{<extra\_0>}, with one more \texttt{<extra\_0>} at the end.
+\end{itemize}
+Only lines that match the ledger pattern are steps; the \texttt{Answer:} line is not a step. At each \texttt{<extra\_0>} position the two output logits go through a softmax, and the probability of the second class is the step score $P(\text{good})$. The model is loaded in bfloat16 with its own remote code and the key-value cache switched off.
+
+\subsection{The Ledger Checker}
+\label{app:checker}
+The checker is the function \texttt{check\_ledger} in \texttt{code/fb\_math.py}, version 3 (\texttt{CHECKER\_VERSION = 3}). It needs only the question text and the ledger text. It reads the ledger line by line and returns, for every ledger line, its number, value, verdict and reason, together with the first failing line and its reason.
+
+\emph{Line pattern.} A ledger line is a text line that matches \texttt{[k] description: right side}: optional spaces, a number in square brackets, a description that contains no colon, a colon and the right side. Other lines (free text, the \texttt{Answer:} line) are skipped and never fail.
+
+\emph{Numbers of the question.} $Q$ is the set of all numbers written with digits in the question (commas removed). Numbers written as words are not in $Q$. The extended set adds $q/100$, $1+q/100$ and $1-q/100$ for every $q\in Q$, so that a percentage in the problem can appear as a fraction or a growth factor.
+
+\emph{Unit constants.} The set $U$ holds the integers 0 to 10 and the numbers 12, 24, 30, 31, 52, 60, 100, 365, 1000, 0.5, 0.25, 0.1 and 0.01.
+
+\emph{Steps for line $k$.} The rules run in this order. The first rule that fails gives the reason.
+\begin{enumerate}
+\item \emph{Format slip.} A reference \texttt{[j]} is read as the plain number $j$ when $j$ is not an earlier line number, $j$ is larger than the number of ledger lines and $j\in Q$. Such a line is marked as a format slip but does not fail.
+\item \emph{Split.} The right side is split at every equals sign. The last part is the stated value $\hat x_k$. All other parts are expressions. A right side without an equals sign is a plain value, such as a given quantity.
+\item \emph{Unparsable value.} If no number can be read from the last part, the line fails as \texttt{unparsable}.
+\item \emph{Order.} If any part cites a line \texttt{[j]} with $j\ge k$, or a $j$ that is not the number of an earlier ledger line, the line fails as \texttt{order}.
+\item \emph{Grounding.} The literal numbers are read from the expressions (or from the value when the line has no expression), after removing the \texttt{[j]} references and every \texttt{p\%}. The number $p$ of every \texttt{p\%} in any part is added to the list. Each literal must equal, within $10^{-9}$, a number of the extended question set, of $U$ or a value of an earlier line. Writing a computed value again instead of citing its line is therefore allowed. Otherwise the line fails as \texttt{grounding}.
+\item \emph{Arithmetic.} Each expression is normalised: \texttt{[j]} becomes the value of line $j$ in brackets, \texttt{p\%} becomes $(p/100)$, the word \texttt{of} becomes $\times$, the signs $\times$, $\div$ and the letter \texttt{x} become \texttt{*} and \texttt{/}, and dollar signs and commas are removed. An expression that then holds only digits, the point, $+\,-\,*\,/$, brackets, spaces and \texttt{round(...)} is evaluated. The line passes when at least one expression $r$ satisfies $|r-\hat x_k|\le\max(0.01,\,10^{-4}|r|)$. So in a chain $a=b=c$ one correct expression is enough. If no expression can be evaluated, the line fails as \texttt{unparsable}; if some can but none matches, it fails as \texttt{arithmetic}.
+\end{enumerate}
+The stated value of every line, right or wrong, is stored and used by later lines. So each line is checked against the model's own earlier values, not against the truth.
+
+\emph{No answer.} If no line fails and the text contains no \texttt{Answer: \textless{}number\textgreater{}} (case is ignored, a dollar sign is allowed), the ledger fails as \texttt{no\_answer} at the position after its last line.
+
+\emph{Uses of the verdict.} A ledger is flagged when it has a first failing line $f$. Repair cuts at the start of line $f$. When several repaired or restarted ledgers compete, each gets a count of failing lines (plus one for \texttt{no\_answer}); the candidates with the lowest count are kept and their majority answer is taken. The GSM8K monitor uses only the four line-level reasons (\texttt{arithmetic}, \texttt{grounding}, \texttt{order}, \texttt{unparsable}) as divergence points. A ledger whose only failure is \texttt{no\_answer} counts as not diverging there.
+
+\emph{What the checker cannot see.} The checker tests the ledger against itself and the question. It cannot see a wrong choice of operation, a misread question, a needed step that is missing or a number from the question used in the wrong place. A ledger can pass every check and still give a wrong answer. Numbers written as words in the question are allowed only when they are also in $U$.
+
+\subsection{Version History of the Checker}
+\label{app:checker-history}
+The checker changed twice during the runs. Both changes were made because the checker flagged lines that were not errors of computation. The run log that is released with the code records the reasons. The old results were kept under new folder names and are reported in Section~\ref{app:tables}.
+\begin{itemize}
+\item \emph{Version 1} was used for the first GSM8K run of Qwen3-4B (folders \texttt{*\_\_Qwen3-4B\_checkerv1}). It flagged 47\% of the ledgers. The log records that it was too strict in four ways: a line that only states a number from the problem failed, percentages failed, chains ($a=b=c$) failed, and a computed value typed again instead of cited failed. The v1 code was replaced and is not kept. Two unused patterns in \texttt{fb\_math.py} (\texttt{\_LINE} and \texttt{\_SAFE}) require every line to end in ``= value'' and allow only digits and $+\,-\,*\,/$ in an expression; they appear to be what is left of it.
+\item \emph{Version 2} added plain-value lines, percentages, chains and re-typed values. The log records that it passed 9 of 9 test cases and gave 0 false flags on 100 GraphWord items. The test cases themselves are not saved. It was used for the first GSM8K run of Qwen2.5-7B (folders \texttt{*\_\_Qwen2.5-7B-Instruct\_checkerv2}).
+\item \emph{Version 3} added the format-slip rule. Qwen2.5-7B wrote some numbers from the problem in square brackets, as if they were line references, and v2 failed these lines on order. All other GSM8K, GSM-Hard, SVAMP, ASDiv and GraphWord runs use version 3, including new runs of Qwen3-4B and Qwen2.5-7B.
+\end{itemize}
+
+\emph{How many verdicts changed.} Table~\ref{tab:app-checker-changes} re-checks the greedy ledgers saved by the two old runs with version 3. On the same 500 ledgers of Qwen3-4B, 163 verdicts change: 155 ledgers flagged by v1 pass under v3 (73 order, 59 grounding and 23 unparsable failures) and 8 ledgers that passed v1 are flagged under v3. For Qwen2.5-7B, 8 of the 139 ledgers flagged by v2 pass under v3, all of them order failures, and no new flags appear. In the summary files the flag rate of Qwen3-4B falls from 0.470 (v1) to 0.176 (v3) and its verified-correct rate rises from 0.456 to 0.702 (Table~\ref{tab:app-math-check}). The greedy ledgers themselves are the same in 499 of 500 problems in both pairs of runs, so the change comes from the checker and not from new text.

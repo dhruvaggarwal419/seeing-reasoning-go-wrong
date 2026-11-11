@@ -1,0 +1,161 @@
+\section{Reproducibility and Compute}
+\label{app:repro}
+
+This appendix lists the hardware, software, settings, automation and problems of the runs. The facts come from the code in \texttt{code/}, the set-up scripts and logs in \texttt{dgx\_runs/runs/setup\_env*}, the queue logs and the run log that is released with the code. Anything not found in these files is marked as not recorded.
+
+\subsection{Hardware}
+All GPU work ran on one Multi-Instance GPU (MIG) slice of type 1g.45gb of an NVIDIA B200 (compute capability sm\_100). The vLLM log reports 47,339,995,136 bytes free of 47,513,075,712 on this slice. The slice belongs to a shared NVIDIA DGX system; the code notes 224 CPU cores. The queues were built to run one GPU process at a time. CPU statistics ran beside it with at most 48 worker processes (120 for building the benchmark) and two threads per process. The container had no persistent disk; its overlay storage was wiped by each reset (Section~\ref{app:problems}). Results were copied to a laptop every 5 to 15 minutes, without hidden-state files and model weights.
+
+\subsection{Software}
+Table~\ref{tab:app-soft} lists the versions of the final environment, read from the install log of the last set-up (\texttt{setup\_env8}). Python packages were installed with \texttt{uv} into a virtual environment. Before the first container reset the environment was built step by step (\texttt{setup\_env} to \texttt{setup\_env6}). Those logs show two set-up failures that were fixed on the way: Transformers 5.19.0, pulled in by vLLM, broke the Qwen tokenizer, so Transformers was pinned to 4.56.2; and NumPy 2.5.2 broke Numba inside vLLM, so NumPy was pinned below 2.3. That environment reached the same versions of vLLM, PyTorch, Transformers and NumPy as Table~\ref{tab:app-soft}, but had Datasets 5.1.0 until the clash described in Section~\ref{app:problems}. After the resets, \texttt{setup\_env7} and \texttt{setup\_env8} rebuilt it in one script with all pins.
+
+\begin{table}[H]
+\caption{Software of the final environment. Pinned: the version was fixed in the set-up script. Resolved: the version the installer chose.}
+\label{tab:app-soft}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|c|c|}
+\hline
+Package & Version & How set \\
+\hline
+Python (CPython) & 3.12.3 & system \\
+\hline
+vLLM & 0.10.1.1 & pinned \\
+\hline
+PyTorch & 2.7.1+cu128 & pinned \\
+\hline
+Transformers & 4.56.2 & pinned \\
+\hline
+PEFT & 0.17.1 & pinned (not used here) \\
+\hline
+Accelerate & 1.10.1 & pinned to 1.10.x \\
+\hline
+Datasets & 3.6.0 & pinned \\
+\hline
+NumPy & 2.2.6 & pinned below 2.3 \\
+\hline
+scikit-learn & 1.9.1 & resolved \\
+\hline
+SciPy & 1.18.1 & resolved \\
+\hline
+NetworkX & 3.6.1 & resolved \\
+\hline
+bitsandbytes & 0.50.2 & resolved (not used here) \\
+\hline
+huggingface\_hub & 0.36.2 & resolved \\
+\hline
+tokenizers & 0.22.2 & resolved \\
+\hline
+xFormers & 0.0.31 & resolved \\
+\hline
+Triton & 3.3.1 & resolved \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\emph{Models.} The models are \texttt{Qwen/Qwen3-4B}, \texttt{Qwen/Qwen3-8B}, \texttt{Qwen/Qwen2.5-7B-Instruct}, \texttt{microsoft/Phi-3.5-mini-instruct}, \texttt{01-ai/Yi-1.5-9B-Chat} and \texttt{mistralai/Mistral-7B-Instruct-v0.3}, with \texttt{Qwen/Qwen2.5-Math-PRM-7B} as the process reward model (snapshot \texttt{0610740}). The revisions of the six generating models were not pinned and are not recorded. \texttt{meta-llama/Llama-3.1-8B-Instruct} failed at once because it is gated. \texttt{Qwen/Qwen3-32B} was in the first queue (with 4-bit weights) but was paused for lack of disk and never ran.
+
+\emph{Engines.} Generation uses vLLM with bfloat16 weights, a context of 4,096 tokens, 80\% of the slice memory, engine seed 0 and remote code allowed. Hidden states are read with Transformers by feeding the prompt (through the chat template) and the CoT back into the model in one forward pass, in bfloat16 on the GPU, with remote code off and the key-value cache off. Inputs are cut at 3,072 tokens. The output of block $\ell$ (counting from 0) is read at the last token whose text starts before the end of the statement line, and saved in 16-bit floats. The four layers are $\lfloor L/4\rfloor$, $\lfloor L/2\rfloor$, $\lfloor 3L/4\rfloor$ and $L-1$ for a model with $L$ blocks (Table~\ref{tab:app-layers}).
+
+\subsection{Decoding Settings}
+Table~\ref{tab:app-decode} lists the sampling settings of every stage. Greedy decoding uses temperature 0 and no nucleus cut. Each vLLM request carries its own seed, so a sample does not depend on the batch it runs in. GPU arithmetic can still differ slightly between runs, so exact text equality is not guaranteed; Table~\ref{tab:app-checker-changes} shows 499 of 500 greedy GSM8K ledgers repeated exactly.
+
+\begin{table}[H]
+\caption{Decoding settings per stage. $T$: temperature. Top-$p$: nucleus sampling. Max: largest number of new tokens. $m$: samples per prompt or cut point. Seed: the per-request seed ($j$ is the sample index, $s$ the try index).}
+\label{tab:app-decode}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|l|l|c|c|c|c|l|}
+\hline
+Stage (folder) & Script & Output & $T$ & Top-$p$ & Max & $m$ & Seed \\
+\hline
+Exact-graph CoTs (\texttt{mgen}) & \texttt{fb\_monitor.py gen} & greedy CoT & 0 & 1.0 & 768 to 1,536 by family & 1 & 7 \\
+\hline
+ & & sampled CoTs, with top-5 log-probabilities & 0.8 & 0.95 & same & 4 & 7 \\
+\hline
+First repair (\texttt{mint}) & \texttt{fb\_monitor.py intervene} & resample, restart, random and oracle cut & 0.8 & 0.95 & 1,536 & 4 & $11+j$ \\
+\hline
+ & & warned verify & 0 & -- & 1,536 & 1 & 11 \\
+\hline
+Where to go back (\texttt{mint2}) & \texttt{fb\_monitor.py intervene2} & all cut points & 0.8 & 0.95 & 1,536 & 4 & $100+j$ \\
+\hline
+Disagreement (\texttt{mdis}) & \texttt{fb\_disagree.py} & short continuations & 0.8 & 0.95 & 48 & 4 & 5 \\
+\hline
+Ledgers (\texttt{math}) & \texttt{fb\_math.py} & plain, greedy & 0 & 1.0 & 768 & 1 & 0 \\
+\hline
+ & & plain samples (SC) & 0.7 & 0.95 & 768 & 5 & 1 \\
+\hline
+ & & ledger, greedy & 0 & 1.0 & 768 & 1 & 0 \\
+\hline
+ & & ledger samples (SC) & 0.7 & 0.95 & 768 & 5 & 2 \\
+\hline
+ & & repair from the first failing line & 0.7 & 0.95 & 768 & 4 & 3 \\
+\hline
+ & & restart & 0.7 & 0.95 & 768 & 4 & 4 \\
+\hline
+Error injection (\texttt{mathdtmi}) & \texttt{fb\_mathdtmi.py} & continuation after the changed line & 0 & 1.0 & 512 & 1 & none \\
+\hline
+Rollback (\texttt{rollback}) & \texttt{fb\_rollback.py explore} & plain rewrite from line $c$ & 0.7 & 0.95 & 768 & 4 & $1000+17s$ \\
+\hline
+ & & hinted rewrite from line $c$ & 0.7 & 0.95 & 768 & 2 & $1007+17s$ \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\emph{Problem seeds.} Exact-graph training problems use seed 101 (40 per size of LIS and shortest path) and test problems seed 3030 (20 per size of LIS, shortest path and circuit value). The benchmark uses seeds 10000 to 10009 (Appendix~\ref{app:data}). The 500 GraphWord problems are the first 500 of the test split after a shuffle with seed 0. Error injection picks lines with a random generator seeded with 0. The rollback study uses at most 600 failing ledgers (greedy and sampled) per model, in order of problem index.
+
+\subsection{Probe Training}
+\emph{Exact-graph monitor.} Features are the hidden states at the end of each statement before the first wrong value. They are standardised with the mean and standard deviation of the training statements. The probe is a logistic regression from scikit-learn with $C=0.01$ (an L2 penalty of strength $1/C$), balanced class weights and at most 3,000 iterations. The confidence combination uses the same fitting function, so it also has $C=0.01$ in \texttt{mmon}. The layer is chosen by five-fold grouped cross-validation (folds grouped by problem) on the training statements only, by the mean AUROC for $y^{\mathrm{next}}$. The warning thresholds are the 95th, 90th and 80th percentiles of the probe score on training statements with $y^{\mathrm{next}}=0$ (scores of the final fit, on its own training data).
+
+\emph{Splits.} Exact-graph training and test problems come from different seeds. The GSM8K monitor and the process reward model comparison train on problems with even index and test on problems with odd index, and all ledgers of one problem (greedy and four samples) stay on the same side. The circuit in-house probe (\texttt{mdomain}) sorts the circuit test problems by name and alternates them between its two halves. The circuit halves in \texttt{mmulti} and \texttt{msilent} are set by Python's built-in string hash of the problem name. That hash changes between processes unless \texttt{PYTHONHASHSEED} is fixed, and it was not fixed. So these two circuit splits cannot be repeated exactly. Rollback trains its ranking model on even and tests on odd problem indices.
+
+\emph{Other fits.}
+\begin{itemize}
+\item Bootstrap sweep (\texttt{mboot}): every layer with $C\in\{0.001,0.01,0.1,1\}$, and the confidence combination with $C=1$.
+\item Feature views (\texttt{mdomain}) and leave one family out (\texttt{mmulti}): logistic probe with $C=0.01$ and balanced weights at the chosen layer.
+\item Value probes (\texttt{msilent}, \texttt{mmulti}): ridge regression with the penalty chosen from $\{1,10,100,1000\}$ by built-in cross-validation, rounded to the nearest integer; for circuit bits a logistic regression with $C=0.01$. Baseline: a linear (or logistic) fit from the current value alone. A family needs at least 50 training and 20 test statements.
+\item GSM8K monitor (\texttt{mathmon}): probes with $C=0.01$ and balanced weights at the four layers and the monitor layer; the combination with the default $C=1$.
+\item Disagreement (\texttt{mdis}): logistic regression with $C=1$ and balanced weights on the probe score, disagreement and entropy.
+\item Rollback: hidden-state risk from a probe with $C=0.01$ at the middle saved layer of the GSM8K run (fixed in advance, not tuned); the ranking model is a logistic regression with $C=1$.
+\end{itemize}
+
+\emph{Bootstrap settings.} The monitor intervals (\texttt{mboot}) use 1,000 resamples of test problems with all their statements, seed 0, and the 2.5 and 97.5 percentiles. Resamples with only one class are skipped. The repair intervals (\texttt{mint2}) use 1,000 resamples of CoTs with seed 0. The rollback intervals use 1,000 resamples of failing ledgers, and 2,000 for paired differences.
+
+\subsection{Run Times}
+The six models ran through the main GPU queue between 18:31 on 8 October and 02:33 on 9 October 2026 (container clock), including the three resets. Generating the exact-graph CoTs took 12.9 to 19.9 minutes per model, reading hidden states 2.0 to 7.8 minutes, the first repair study 5.5 to 9.9 minutes and a GSM8K ledger run 7.4 to 9.8 minutes. The second repair study took 52.5 minutes for Qwen3-4B and 34.4 minutes for Qwen2.5-7B. Building the first 360,000 problems of the benchmark took 90 seconds on the CPU. Table~\ref{tab:app-runs} gives the time of every stage that the queue logs record. Times of the CPU stages (\texttt{mboot}, \texttt{mdomain}, \texttt{msilent}, \texttt{mmulti}) and of stages started by hand are not recorded.
+
+\subsection{Automation}
+Each experiment is a stage: one process with its own output folder, log file and a \texttt{DONE} marker written at the very end.
+\begin{itemize}
+\item \emph{Main GPU queue} (\texttt{mon\_pipeline.py}): for each model in turn runs \texttt{mgen}, \texttt{mstates}, \texttt{mmon}, \texttt{mint}, \texttt{mdis}, \texttt{math}, \texttt{mathdtmi} and \texttt{mathmon}. A stage with a \texttt{DONE} marker is skipped, so the queue can be restarted at any time. A failed stage is logged and the stages that need its output are skipped. After a model is finished its weights are deleted (low-storage mode).
+\item \emph{Post queue} (\texttt{post\_pipeline.py}): waits for the main queue and runs any missing \texttt{mathmon} stage and the failure analysis.
+\item \emph{CPU queue} (\texttt{cpu\_pipeline.py}): builds the benchmark once, then every 5 minutes runs the bootstrap, feature views, value probes and leave one family out for each model whose monitor is done, and refreshes the failure analysis.
+\item \emph{Phase 2 queue} (\texttt{phase2\_pipeline.py}): waits until the main queue and its retry pass have finished and no other GPU stage is running. It then runs rollback for four models first and, in two passes, the ledger runs on SVAMP, ASDiv, GSM-Hard and GraphWord, error injection on GraphWord, the second repair study and the process reward model.
+\item \emph{Watchdog} (\texttt{fb\_watchdog.py}): every 10 minutes it restarts any queue that died before finishing, kills a stage whose log has not grown for 45 minutes (with its child processes), retries every failed stage of the main queue once (gated models excepted) and rewrites a short news file of results.
+\end{itemize}
+
+\subsection{Problems and Fixes}
+\label{app:problems}
+The runs met the following problems. Each fix is recorded in the run log that is released with the code.
+\begin{enumerate}
+\item \emph{Checker too strict.} Versions 1 and 2 of the ledger checker flagged lines that were not computation errors. The checker was changed twice, the old runs were kept under new names and the affected models were run again (Appendix~\ref{app:checker-history}).
+\item \emph{Phi-3.5 remote code.} The remote model code of Phi-3.5-mini calls a cache function that Transformers 4.56 no longer has, so its hidden-state stage failed. The model is loaded with the native Transformers code instead (remote code off, cache off), and a forward pass was checked before the stages were run again.
+\item \emph{Process reward model remote code.} The remote code of Qwen2.5-Math-PRM-7B has the same problem, so its first run for Qwen3-4B failed. Switching the cache off fixed it for Qwen2.5-7B. The Qwen3-4B run was repeated with the same fix and finished.
+\item \emph{Library clash.} The first download of the public sets failed on a version clash between \texttt{datasets} and \texttt{huggingface\_hub}. Pinning \texttt{datasets} 3.6.0 fixed it.
+\item \emph{Container resets.} The container was reset three times, at 22:58, 23:34 and 00:14 UTC, and each reset wiped the workspace (environment, model weights and hidden-state files). Results were restored from the laptop copy, the environment was rebuilt with the pinned versions, and the hidden states were computed again with the same code. The monitor files (\texttt{monitor.pkl}) were kept, so later stages apply the first monitor to the recomputed states. The resets followed large writes and stopped once each model's weights were deleted after use; a storage limit is the likely cause, but this was not confirmed by the system administrator.
+\item \emph{Two GPU queues at once.} To avoid two GPU stages on one slice, phase 2 waits for a marker that the main queue and its retry pass have finished.
+\item \emph{Watchdog error.} The watchdog once killed a running second repair study, because it matched a stale ``running'' entry through a path in another command, and it left a vLLM worker holding 36 GB. Four phase 2 stages then failed for lack of GPU memory. The orphan was killed, the watchdog now matches only a stage's own output argument and kills its child processes, phase 2 got a second pass, and the failed stages were cleared and run again.
+\item \emph{Silent long stage.} The second repair study of Qwen3-4B logged nothing for over 30 minutes while it worked. Its log timer was reset by hand so that the watchdog would not kill it, and per-batch progress lines were added for later models.
+\item \emph{Gated model.} Llama-3.1-8B-Instruct failed at once because access is gated. Mistral-7B-Instruct-v0.3 was expected to be gated too but was open, so seven models were planned and six ran.
+\end{enumerate}
+
+\subsection{Run Folders}
+Table~\ref{tab:app-runs} lists every run folder. The prefix gives the stage: \texttt{mgen} (CoT generation), \texttt{mstates} (hidden states), \texttt{mmon} (monitor), \texttt{mboot} (bootstrap), \texttt{mdomain} (feature views), \texttt{mmulti} (leave one family out and SCI), \texttt{msilent} (value probes), \texttt{mdis} (disagreement), \texttt{mint} and \texttt{mint2} (repair studies), \texttt{math} (ledgers), \texttt{mathmon} (GSM8K monitor), \texttt{mathdtmi} (error injection), \texttt{prm} (process reward model) and \texttt{rollback}. A suffix names the dataset or the old checker version. Folders \texttt{setup\_env} to \texttt{setup\_env8} hold the eight environment set-ups; \texttt{bench} holds the benchmark build script.
+
+\appRunTable

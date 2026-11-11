@@ -1,0 +1,90 @@
+{
+ "n": 500,
+ "E1_gold_derivable": 0.986,
+ "E1_gold_min_ops_hist": {
+  "1": 220,
+  "0": 88,
+  "2": 141,
+  "3": 43,
+  "None": 7,
+  "4": 1
+ },
+ "E1_gold_cover_share_mean": 0.9755929330980042,
+ "E1_null_decoy_derivable": 0.9323770491803278,
+ "E1_null_decoy_cover_share_mean": 0.9697502497502497,
+ "E1_null_decoy_full_cover": 0.8192622950819672,
+ "E1_gold_full_cover": 0.886,
+ "E1_gold_ways_median": 3.0,
+ "E2_score_weights_fitted_on_even": [
+  1.0,
+  2.0,
+  0.0
+ ],
+ "E2_majority_acc_test": 0.464,
+ "E2_verified_acc_test": 0.488,
+ "E2_derivable_acc_test": 0.468,
+ "E2_score_acc_test": 0.48,
+ "E2_score_minus_majority": {
+  "mean": 0.016,
+  "ci": [
+   -0.008,
+   0.044
+  ]
+ },
+ "E2_score_minus_verified": {
+  "mean": -0.008,
+  "ci": [
+   -0.032,
+   0.016
+  ]
+ },
+ "E2_greedy_ledger_acc_test": 0.404,
+ "E2_oracle_any_candidate_test": 0.712,
+ "E2_acc_of_derivable_answers": 0.44613393723714007,
+ "E2_acc_of_non_derivable_answers": 0.07964601769911504,
+ "E2_share_answers_derivable": 0.9647315855181023,
+ "E3_greedy_wrong_n": 276,
+ "E3_greedy_categories": {
+  "same_numbers_other_ops": 0.8768115942028986,
+  "not_derivable": 0.08333333333333333,
+  "omission": 0.021739130434782608,
+  "over_computation": 0.010869565217391304,
+  "gold_not_derivable": 0.007246376811594203
+ },
+ "E3_greedy_category_x_checker": {
+  "not_derivable": {
+   "grounding": 7,
+   "passed_checker": 2,
+   "unparsable": 4,
+   "arithmetic": 10
+  },
+  "same_numbers_other_ops": {
+   "arithmetic": 117,
+   "order": 8,
+   "passed_checker": 54,
+   "unparsable": 42,
+   "grounding": 21
+  },
+  "omission": {
+   "arithmetic": 3,
+   "passed_checker": 1,
+   "unparsable": 2
+  },
+  "over_computation": {
+   "passed_checker": 1,
+   "order": 1,
+   "arithmetic": 1
+  },
+  "gold_not_derivable": {
+   "arithmetic": 1,
+   "passed_checker": 1
+  }
+ },
+ "E3_plain_wrong_n": 128,
+ "E3_plain_categories": {
+  "same_numbers_other_ops": 0.9453125,
+  "gold_not_derivable": 0.0234375,
+  "not_derivable": 0.015625,
+  "omission": 0.015625
+ }
+}

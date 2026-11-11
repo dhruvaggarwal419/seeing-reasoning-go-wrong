@@ -1,0 +1,87 @@
+{
+ "n": 500,
+ "E1_gold_derivable": 0.966,
+ "E1_gold_min_ops_hist": {
+  "3": 256,
+  "2": 119,
+  "1": 83,
+  "None": 17,
+  "0": 25
+ },
+ "E1_gold_cover_share_mean": 0.9804755630842589,
+ "E1_null_decoy_derivable": 0.9339622641509434,
+ "E1_null_decoy_cover_share_mean": 0.9785524800676316,
+ "E1_null_decoy_full_cover": 0.845125786163522,
+ "E1_gold_full_cover": 0.882,
+ "E1_gold_ways_median": 34.0,
+ "E2_score_weights_fitted_on_even": [
+  1.0,
+  2.0,
+  0.0
+ ],
+ "E2_majority_acc_test": 0.356,
+ "E2_verified_acc_test": 0.396,
+ "E2_derivable_acc_test": 0.356,
+ "E2_score_acc_test": 0.388,
+ "E2_score_minus_majority": {
+  "mean": 0.032,
+  "ci": [
+   0.004,
+   0.064
+  ]
+ },
+ "E2_score_minus_verified": {
+  "mean": -0.008,
+  "ci": [
+   -0.02,
+   0.0
+  ]
+ },
+ "E2_greedy_ledger_acc_test": 0.316,
+ "E2_oracle_any_candidate_test": 0.58,
+ "E2_acc_of_derivable_answers": 0.3221092757306226,
+ "E2_acc_of_non_derivable_answers": 0.2562814070351759,
+ "E2_share_answers_derivable": 0.9405437705407828,
+ "E3_greedy_wrong_n": 334,
+ "E3_greedy_categories": {
+  "same_numbers_other_ops": 0.907185628742515,
+  "not_derivable": 0.07784431137724551,
+  "gold_not_derivable": 0.005988023952095809,
+  "omission": 0.005988023952095809,
+  "over_computation": 0.0029940119760479044
+ },
+ "E3_greedy_category_x_checker": {
+  "same_numbers_other_ops": {
+   "arithmetic": 178,
+   "passed_checker": 53,
+   "grounding": 34,
+   "order": 6,
+   "unparsable": 32
+  },
+  "not_derivable": {
+   "unparsable": 2,
+   "arithmetic": 19,
+   "order": 1,
+   "passed_checker": 3,
+   "grounding": 1
+  },
+  "gold_not_derivable": {
+   "passed_checker": 1,
+   "order": 1
+  },
+  "over_computation": {
+   "arithmetic": 1
+  },
+  "omission": {
+   "arithmetic": 1,
+   "unparsable": 1
+  }
+ },
+ "E3_plain_wrong_n": 246,
+ "E3_plain_categories": {
+  "same_numbers_other_ops": 0.9308943089430894,
+  "not_derivable": 0.04878048780487805,
+  "gold_not_derivable": 0.012195121951219513,
+  "omission": 0.008130081300813009
+ }
+}

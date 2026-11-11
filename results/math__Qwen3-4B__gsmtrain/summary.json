@@ -1,0 +1,39 @@
+{
+ "plain": {
+  "acc": 0.9356666666666666,
+  "tokens": 229.31366666666668
+ },
+ "plain_sc": {
+  "acc": 0.9473333333333334,
+  "tokens": 1145.893
+ },
+ "ledger": {
+  "acc": 0.816,
+  "tokens": 105.061
+ },
+ "ledger_sc": {
+  "acc": 0.8203333333333334,
+  "tokens": 524.3676666666667
+ },
+ "repair": {
+  "acc": 0.8193333333333334,
+  "tokens": 169.18733333333333
+ },
+ "restart": {
+  "acc": 0.8273333333333334,
+  "tokens": 202.965
+ },
+ "verified_correct": 0.7296666666666667,
+ "repair_verified": 0.744,
+ "restart_verified": 0.7566666666666667,
+ "flag_rate": 0.175,
+ "acc_when_flagged": 0.49333333333333335,
+ "acc_when_not_flagged": 0.8844444444444445,
+ "why": {
+  "arithmetic": 240,
+  "grounding": 134,
+  "unparsable": 121,
+  "no_lines": 5,
+  "order": 25
+ }
+}

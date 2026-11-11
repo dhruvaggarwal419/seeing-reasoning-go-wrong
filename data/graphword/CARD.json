@@ -1,0 +1,167 @@
+{
+ "test": 1800,
+ "train": 36000,
+ "example": {
+  "question": "Vikram keeps stickers in several folders. The small folder has 13 stickers. The wooden folder has 27 stickers. The large folder has 7 fewer stickers than the small folder. The red folder has as many stickers as the small folder has more than the large folder. The round folder has as many stickers as the large folder and the red folder together. The short folder has 14 more stickers than the red folder. The new folder has 2 fewer stickers than the short folder. The metal folder has 4 times as many stickers as the short folder. The blue folder has as many stickers as the metal folder has more than the new folder. How many stickers does the new folder have?",
+  "answer": 19,
+  "answer_node": 6,
+  "nodes": [
+   {
+    "id": 0,
+    "label": "the wooden folder",
+    "value": 27,
+    "expr": "27",
+    "parents": [],
+    "rank": 0,
+    "needed": false,
+    "distractor": true
+   },
+   {
+    "id": 1,
+    "label": "the small folder",
+    "value": 13,
+    "expr": "13",
+    "parents": [],
+    "rank": 0,
+    "needed": true,
+    "distractor": false
+   },
+   {
+    "id": 2,
+    "label": "the large folder",
+    "value": 6,
+    "expr": "[2] - 7",
+    "parents": [
+     1
+    ],
+    "rank": 1,
+    "needed": true,
+    "distractor": false
+   },
+   {
+    "id": 3,
+    "label": "the red folder",
+    "value": 7,
+    "expr": "[2] - [3]",
+    "parents": [
+     1,
+     2
+    ],
+    "rank": 2,
+    "needed": true,
+    "distractor": false
+   },
+   {
+    "id": 4,
+    "label": "the round folder",
+    "value": 13,
+    "expr": "[3] + [4]",
+    "parents": [
+     2,
+     3
+    ],
+    "rank": 3,
+    "needed": false,
+    "distractor": true
+   },
+   {
+    "id": 5,
+    "label": "the short folder",
+    "value": 21,
+    "expr": "[4] + 14",
+    "parents": [
+     3
+    ],
+    "rank": 3,
+    "needed": true,
+    "distractor": false
+   },
+   {
+    "id": 6,
+    "label": "the new folder",
+    "value": 19,
+    "expr": "[6] - 2",
+    "parents": [
+     5
+    ],
+    "rank": 4,
+    "needed": true,
+    "distractor": false
+   },
+   {
+    "id": 7,
+    "label": "the metal folder",
+    "value": 84,
+    "expr": "[6] * 4",
+    "parents": [
+     5
+    ],
+    "rank": 4,
+    "needed": false,
+    "distractor": true
+   },
+   {
+    "id": 8,
+    "label": "the blue folder",
+    "value": 65,
+    "expr": "[8] - [7]",
+    "parents": [
+     7,
+     6
+    ],
+    "rank": 5,
+    "needed": false,
+    "distractor": true
+   }
+  ],
+  "edges": [
+   [
+    1,
+    2
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    5,
+    6
+   ],
+   [
+    5,
+    7
+   ],
+   [
+    6,
+    8
+   ],
+   [
+    7,
+    8
+   ]
+  ],
+  "trace": "[1] stickers in the small folder: 13 = 13\n[2] stickers in the large folder: [1] - 7 = 6\n[3] stickers in the red folder: [1] - [2] = 7\n[4] stickers in the short folder: [3] + 14 = 21\n[5] stickers in the new folder: [4] - 2 = 19\nAnswer: 19",
+  "n_ops": 5,
+  "window": 2,
+  "n_distract": 2,
+  "depth": 5,
+  "width": 1,
+  "n_needed": 5
+ }
+}

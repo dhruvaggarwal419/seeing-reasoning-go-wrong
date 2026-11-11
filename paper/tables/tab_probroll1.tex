@@ -1,0 +1,27 @@
+\begin{table}[!htbp]
+\caption{Reverse-order probability rollback, Method~1 (Section~\ref{sec:m-probroll}): $p_c$ is estimated with one checked rewrite per candidate. Held-out failing GSM8K ledgers (odd problem ids). Restart 1 / 4: accuracy of a restart with one and with four generations. Each rule column gives the accuracy difference against a restart with the same number of generations (capped at the four saved restart samples), with a 95\% bootstrap interval over failures. Gen.: mean generations per failure used by the three rules. Oracle: going to the line with the highest true fix rate (uses the gold answer, 4 generations). $\tau$: threshold of the first-ok rule, chosen on even ids.}
+\label{tab:probroll1}
+\centering
+\renewcommand{\arraystretch}{1.55}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|c|c|c|c|c|c|c|c|}
+\hline
+Model & $n$ & Restart 1 / 4 & Argmax & Drop & First ok & Gen. & Oracle & $\tau$ \\
+\hline
+Qwen3-4B & 280 & 0.536 / 0.589 & \shortstack{\rule{0pt}{2.4ex}-0.068\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.114, -0.018]}} & \shortstack{\rule{0pt}{2.4ex}-0.025\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.068, +0.018]}} & \shortstack{\rule{0pt}{2.4ex}-0.004\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.043, +0.036]}} & 7.1 & \shortstack{\rule{0pt}{2.4ex}+0.057\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[+0.021, +0.096]}} & 0.25 \\
+\hline
+Qwen3-8B & 264 & 0.553 / 0.610 & \shortstack{\rule{0pt}{2.4ex}-0.019\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.061, +0.023]}} & \shortstack{\rule{0pt}{2.4ex}-0.008\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.038, +0.019]}} & \shortstack{\rule{0pt}{2.4ex}-0.008\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.038, +0.023]}} & 6.7 & \shortstack{\rule{0pt}{2.4ex}+0.095\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[+0.061, +0.133]}} & 0.25 \\
+\hline
+Qwen2.5-7B & 284 & 0.546 / 0.644 & \shortstack{\rule{0pt}{2.4ex}-0.049\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.099, -0.004]}} & \shortstack{\rule{0pt}{2.4ex}-0.004\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.039, +0.035]}} & \shortstack{\rule{0pt}{2.4ex}-0.025\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.070, +0.018]}} & 6.0 & \shortstack{\rule{0pt}{2.4ex}+0.060\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[+0.032, +0.092]}} & 0.25 \\
+\hline
+Phi-3.5-mini & 292 & 0.695 / 0.736 & \shortstack{\rule{0pt}{2.4ex}-0.120\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.168, -0.075]}} & \shortstack{\rule{0pt}{2.4ex}-0.110\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.154, -0.065]}} & \shortstack{\rule{0pt}{2.4ex}-0.123\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.171, -0.082]}} & 6.4 & \shortstack{\rule{0pt}{2.4ex}+0.014\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.017, +0.045]}} & 0.25 \\
+\hline
+Yi-1.5-9B & 301 & 0.608 / 0.694 & \shortstack{\rule{0pt}{2.4ex}-0.040\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.083, +0.007]}} & \shortstack{\rule{0pt}{2.4ex}-0.023\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.066, +0.017]}} & \shortstack{\rule{0pt}{2.4ex}-0.053\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.096, -0.010]}} & 5.7 & \shortstack{\rule{0pt}{2.4ex}+0.023\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.017, +0.060]}} & 0.25 \\
+\hline
+Mistral-7B & 304 & 0.276 / 0.385 & \shortstack{\rule{0pt}{2.4ex}-0.089\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.148, -0.030]}} & \shortstack{\rule{0pt}{2.4ex}-0.043\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.089, +0.007]}} & \shortstack{\rule{0pt}{2.4ex}-0.059\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.109, -0.010]}} & 6.4 & \shortstack{\rule{0pt}{2.4ex}+0.099\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[+0.056, +0.145]}} & 0.25 \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}

@@ -1,0 +1,450 @@
+\section{Method}
+\label{sec:method}
+
+This section defines every method and every metric of the study with an equation. Each equation is followed by a list that says what every symbol means in plain words, and most are followed by a small worked example. Real numbers from the runs are used in the examples where possible. A ``toy'' example uses made-up numbers only to show the arithmetic. The section covers how a chain of thought (CoT) is split into checkable statements, where it goes wrong, how the monitor warns, how repair works, how the ledger checker works on real maths, how the model goes back after a failing line, and how the inside of the model is tested. Table~\ref{tab:metrics} lists all metrics at the end.
+
+\subsection{Statements and Two Kinds of Divergence}
+A CoT $c$ is free text. In the three monitor families every written value has a name, for example \texttt{dp[4] = 3}, \texttt{dist(B) = 3} or \texttt{G5 = 1}. A \emph{value statement} is the first line that gives a node of $\Gs$ a plain integer. Reading the CoT from left to right gives statements $s_1,\dots,s_n$. Statement $s_i$ names node $v_i$, writes value $\hat x_i$ and ends at character $e_i$ (the end of its line).
+
+The first wrong value is the \emph{value divergence point}
+\begin{equation}
+d_{\mathrm{val}}=\min\{\,i:\hat x_i\neq \mathrm{val}(v_i)\,\}.
+\label{eq:dval}
+\end{equation}
+A statement can also be written too early. It is \emph{unsupported} when one of its computed parents has not been written before it. The first such statement is the \emph{dependency divergence point}
+\begin{equation}
+d_{\mathrm{dep}}=\min\{\,i:\exists\,u\in\mathrm{Pa}(v_i)\ \text{with}\ u\notin\{v_1,\dots,v_{i-1}\}\,\}.
+\label{eq:ddep}
+\end{equation}
+\begin{wherelist}
+\item $i$ is the position of a statement in the CoT, counted from 1.
+\item $\hat x_i$ is the value the model writes, and $\mathrm{val}(v_i)$ is the true value of node $v_i$ in the exact graph $\Gs$.
+\item $\mathrm{Pa}(v_i)$ is the set of parents of $v_i$ in $\Gs$, that is, the values needed to compute it.
+\end{wherelist}
+Either point is undefined when no such statement exists. \emph{Toy example.} A longest increasing subsequence (LIS) CoT writes \texttt{dp[0]=1}, \texttt{dp[1]=2}, \texttt{dp[2]=2}, \texttt{dp[3]=4}, and the true values are 1, 2, 2, 3. Then $d_{\mathrm{val}}=4$. If \texttt{dp[3]} depends on \texttt{dp[2]} and \texttt{dp[2]} had not been written before it, then $d_{\mathrm{dep}}$ would also be 4.
+
+A CoT whose final answer is wrong falls into one of three types. It has a \emph{wrong value} when $d_{\mathrm{val}}$ exists. It is an \emph{omission} when every written value is right but some node of $\anc(y)$ is never written. It is an \emph{unfaithful final step} when every needed value is written and right but the answer is still wrong. A CoT is \emph{lucky} when the answer is right although $d_{\mathrm{val}}$ exists.
+
+\subsection{The Early-Warning Monitor}
+\label{sec:monitor}
+\emph{Features.} For every statement $i$ before the divergence point, the CoT is fed back into the model and the hidden state at the last token of the line is read at layer $\ell$:
+\begin{equation}
+z_i^{(\ell)}=h_\ell(e_i)\in\mathbb{R}^d.
+\end{equation}
+\begin{wherelist}
+\item $h_\ell(e_i)$ is the output of layer $\ell$ of the model at the last token of statement $i$.
+\item $d$ is the width of the model (for example 2,560 for Qwen3-4B).
+\end{wherelist}
+Four layers are read: one quarter, one half and three quarters of the depth, and the last layer.
+
+\emph{Targets.} Three binary targets are defined for statement $i$, with a horizon of $K=3$ statements:
+\begin{align}
+y_i^{\mathrm{next}}&=\mathbb{1}[\,d_{\mathrm{val}}\ \text{exists and}\ d_{\mathrm{val}}-i\le K\,],\label{eq:ynext}\\
+y_i^{\mathrm{dep}}&=\mathbb{1}[\,d_{\mathrm{dep}}\ \text{exists and}\ 0<d_{\mathrm{dep}}-i\le K\,],\\
+y_i^{\mathrm{final}}&=\mathbb{1}[\,\text{the final answer is wrong}\,].
+\end{align}
+\begin{wherelist}
+\item $\mathbb{1}[\cdot]$ is 1 when the condition in brackets is true and 0 otherwise.
+\item $K=3$ is the horizon: the monitor must warn at most three statements before the error.
+\end{wherelist}
+Statements at or after $d_{\mathrm{val}}$ are not used, so the monitor never sees an error that is already written. \emph{Toy example.} A CoT has eight statements and $d_{\mathrm{val}}=6$. Statements 1 and 2 get $y^{\mathrm{next}}=0$, statements 3, 4 and 5 get $y^{\mathrm{next}}=1$, and statements 6 to 8 are dropped. If the final answer is wrong, all five kept statements get $y^{\mathrm{final}}=1$.
+
+\emph{Probe.} The probe is a logistic regression on standardised features. Its raw score (the risk) and its probability are
+\begin{equation}
+r_i=w^{\top}\frac{z_i^{(\ell)}-\mu}{\sigma}+b,\qquad p_i=\sigma_{\mathrm{s}}(r_i)=\frac{1}{1+e^{-r_i}}.
+\label{eq:probe}
+\end{equation}
+The weights minimise the class-balanced logistic loss with an L2 penalty:
+\begin{equation}
+\min_{w,b}\ \frac{1}{2C}\lVert w\rVert^2-\sum_{i}\omega_{y_i}\big[y_i\log p_i+(1-y_i)\log(1-p_i)\big].
+\label{eq:probeloss}
+\end{equation}
+\begin{wherelist}
+\item $w\in\mathbb{R}^d$ and $b$ are the learned weights and bias.
+\item $\mu$ and $\sigma$ are the mean and standard deviation of each feature on the training statements, and the division is per feature.
+\item $\sigma_{\mathrm{s}}$ is the logistic (sigmoid) function, so $p_i$ is between 0 and 1.
+\item $y_i$ is the target ($y^{\mathrm{next}}_i$ unless stated otherwise).
+\item $\omega_{y}$ is a class weight, inversely proportional to the number of training statements with label $y$, so both classes count the same.
+\item $C=0.01$ sets the strength of the penalty. A small $C$ means strong shrinkage of $w$.
+\end{wherelist}
+\emph{Toy example.} A risk of $r_i=0.85$ gives $p_i=1/(1+e^{-0.85})=0.70$. A risk of $r_i=-1$ gives $p_i=0.27$. The layer is chosen by five-fold cross-validation on the training problems only, with folds grouped by problem.
+
+\emph{Area under the curve.} Detectors are compared by the area under the receiver operating characteristic curve (AUROC). It equals the chance that a random positive statement gets a higher risk than a random negative one:
+\begin{equation}
+\mathrm{AUROC}=P\big(r_{\mathrm{pos}}>r_{\mathrm{neg}}\big)+\tfrac12 P\big(r_{\mathrm{pos}}=r_{\mathrm{neg}}\big).
+\label{eq:auroc}
+\end{equation}
+\begin{wherelist}
+\item $r_{\mathrm{pos}}$ is the risk of a statement drawn at random from those with $y=1$.
+\item $r_{\mathrm{neg}}$ is the risk of a statement drawn at random from those with $y=0$.
+\end{wherelist}
+An AUROC of 0.5 is chance and 1.0 is a perfect ranking. \emph{Example.} On GSM8K the probe of Qwen3-4B has AUROC \res{prm4-probe-Qwen3-4B} for $y^{\mathrm{next}}$. So in about 73 of 100 random pairs of one line just before an error and one other line, the probe gives the line before the error the higher risk. The process reward model below has \res{prm4-step-Qwen3-4B} on the same lines, which is close to a coin flip.
+
+\emph{Baselines.} Four signals need no hidden state. Entropy is the mean of $H_t=-\sum_{v}q_t(v)\log q_t(v)$ over the tokens $t$ of statement $i$, where $q_t(v)$ is the model's probability of token $v$ at position $t$. For the synthetic tasks $q_t$ is the top five token probabilities, renormalised. For GSM8K the full distribution is used. The second signal is the negative of the lowest token log-probability in the statement. The third is the relative position $i/n$. The confidence combination (``combo'') is a logistic regression on these three features:
+\begin{equation}
+p_i^{\mathrm{combo}}=\sigma_{\mathrm{s}}\big(a_0+a_1\bar H_i+a_2\,(-\min_{t\in s_i}\log q_t(x_t))+a_3\,i/n\big).
+\label{eq:combo}
+\end{equation}
+\begin{wherelist}
+\item $\bar H_i$ is the mean token entropy of statement $i$.
+\item $x_t$ is the token actually written at position $t$, so $\log q_t(x_t)$ is its log-probability.
+\item $n$ is the number of statements in the CoT.
+\item $a_0,\dots,a_3$ are fitted on the same training statements as the probe.
+\end{wherelist}
+The \emph{probe gain} of a model is the AUROC of the probe minus the AUROC of the combo, on the same test statements.
+
+\emph{Warning rule.} A threshold $\tau_\alpha$ is set to the $(1-\alpha)$ quantile of $r_i$ over training statements with $y_i^{\mathrm{next}}=0$, with $\alpha=0.1$. The warning point of a CoT is the first statement above it:
+\begin{equation}
+w=\min\{\,i:r_i>\tau_\alpha\,\}.
+\end{equation}
+Three numbers describe the warnings on a test set:
+\begin{align}
+\mathrm{Recall}&=\frac{\#\{\text{diverging CoTs with } w<d_{\mathrm{val}}\}}{\#\{\text{diverging CoTs}\}},\label{eq:recall}\\
+\mathrm{Lead}&=\operatorname{mean}_{\text{caught CoTs}}\,(d_{\mathrm{val}}-w),\\
+\mathrm{FA}&=\frac{\#\{\text{clean CoTs with some warning}\}}{\#\{\text{clean CoTs}\}}.\label{eq:fa}
+\end{align}
+\begin{wherelist}
+\item A \emph{diverging} CoT has a wrong value, so $d_{\mathrm{val}}$ exists.
+\item A diverging CoT is \emph{caught} when the warning comes before the first wrong value.
+\item A \emph{clean} CoT has no wrong value and a right answer. Any warning on it is a false alarm (FA).
+\item $\alpha=0.1$ means that about 10\% of the training statements with $y^{\mathrm{next}}=0$ lie above the threshold.
+\end{wherelist}
+\emph{Example.} For Qwen3-4B on the synthetic tasks the first threshold gives a recall of \res{ew-recall-Qwen3-4B}, a mean lead of \res{ew-lead-Qwen3-4B} statements and a false-alarm rate of \res{ew-fa-Qwen3-4B}.
+
+\subsection{Repair After a Warning}
+Let $\mathrm{cut}(t)$ be the CoT text up to the end of statement $t$, with $\mathrm{cut}(-1)$ the empty text. A repair policy picks a cut point, samples $m=4$ continuations from $\mathrm{cut}(t)$ with temperature 0.8 and nucleus sampling at 0.95, and takes the majority answer. All policies use the same number of samples. The first study compares, on greedy test CoTs:
+\begin{itemize}
+\item \emph{warned resample}: $t=w$;
+\item \emph{warned verify}: $t=w$, then the sentence ``Let me double-check the values so far before continuing.'' and one greedy continuation;
+\item \emph{restart}: four new CoTs from the prompt;
+\item \emph{random cut}: $t$ drawn at random (a control);
+\item \emph{oracle cut}: $t=d_{\mathrm{val}}-1$ (an upper bound that uses $\Gs$).
+\end{itemize}
+A CoT without a warning keeps its answer. The second study asks where to go back to. It uses all test CoTs (greedy and sampled) and compares $t=w$, $t=w-2$, $t=\mathrm{round}(f\cdot w)-1$ for $f\in\{0,0.25,0.5,0.75\}$ (where $f=0$ is a full restart), and two oracles: $t=d_{\mathrm{val}}-1$ and $t=d_{\mathrm{dep}}-1$. The gain of a policy is its accuracy minus the accuracy of the original CoTs of the same set, with a bootstrap interval over CoTs.
+
+\emph{Equal token budget.} In the first run of the second study every continuation could write up to 1,536 new tokens. A late cut keeps a long prefix, so prefix plus continuation could be much longer than a restart. This favours late cuts. The corrected run enforces
+\begin{equation}
+|\mathrm{cut}(t)|+|\mathrm{cont}|\le B,\qquad n_{\mathrm{new}}(t)=\max\big(64,\ B-|\mathrm{cut}(t)|\big).
+\label{eq:budget}
+\end{equation}
+\begin{wherelist}
+\item $|\cdot|$ counts tokens.
+\item $\mathrm{cont}$ is the continuation written after the cut.
+\item $B=1{,}536$ is the total budget, the same for every policy.
+\item $n_{\mathrm{new}}(t)$ is the most new tokens the continuation may write. The floor of 64 lets a very late cut still write an answer.
+\end{wherelist}
+\emph{Toy example.} A cut that keeps a prefix of 900 tokens may write $1536-900=636$ new tokens. A restart keeps no prefix and may write 1,536. In the first run both could write 1,536 new tokens, so the late cut could reach 2,436 tokens in total. Only the equal-budget version is used for claims.
+
+\subsection{Step-Checked Ledgers for Real Maths}
+Public maths sets have no graph. So the model is asked to write its own graph. The ledger prompt asks for one computation per line in the form
+\begin{center}\texttt{[k] what this value is: expression = value}\end{center}
+where an expression may use only numbers from the problem and earlier lines written as \texttt{[j]}. One worked example is shown in the prompt.
+
+\emph{Checker.} Let $Q$ be the set of numbers in the question and $U$ a small set of unit constants (such as 12, 60 or 100). The allowed literals for line $k$ are
+\begin{equation}
+A_k=Q\cup\{q/100,\,1\pm q/100: q\in Q\}\cup U\cup\{\hat x_j:j<k\}.
+\end{equation}
+Line $k$ with expression $\varepsilon_k$ and value $\hat x_k$ passes when three rules hold. This is written as a product of three indicators:
+\begin{equation}
+\begin{split}
+\mathrm{pass}(k)={}&\underbrace{\mathbb{1}[\mathrm{refs}(k)\subseteq\{1,\dots,k-1\}]}_{\text{order}}\cdot\underbrace{\mathbb{1}[\mathrm{lits}(k)\subseteq A_k]}_{\text{grounding}}\\
+&\cdot\underbrace{\mathbb{1}\big[|\mathrm{eval}(\varepsilon_k)-\hat x_k|\le\delta_k\big]}_{\text{arithmetic}}.
+\end{split}
+\label{eq:pass}
+\end{equation}
+\begin{wherelist}
+\item $\mathrm{refs}(k)$ is the set of line numbers $j$ that line $k$ cites as \texttt{[j]}. Order holds when every cited line comes earlier.
+\item $\mathrm{lits}(k)$ is the set of plain numbers typed in $\varepsilon_k$. Grounding holds when each comes from the question, a unit constant or an earlier line.
+\item $\mathrm{eval}(\varepsilon_k)$ is the value of the expression after each \texttt{[j]} is replaced by $\hat x_j$.
+\item $\delta_k=\max(0.01,\,10^{-4}|\hat x_k|)$ is the tolerance for rounding. For chains such as $a=b=c$ one passing expression is enough.
+\end{wherelist}
+A line that cannot be parsed (for example algebra with unknowns) is marked unparsable and fails. The first failing line and the flag of a ledger are
+\begin{equation}
+f=\min\{k:\mathrm{pass}(k)=0\},\qquad \mathrm{flag}=\mathbb{1}[f\ \text{exists}].
+\label{eq:flag}
+\end{equation}
+If every line passes but no answer can be read, the ledger is flagged with the reason ``no answer''. The first failing line $f$ is the observable divergence point of a ledger. \emph{Real example (Qwen2.5-7B, GSM8K problem 0).} The ledger is
+\texttt{[1] eggs laid per day: 16}, \texttt{[2] eggs eaten: 3}, \texttt{[3] eggs for muffins: 4}, \texttt{[4] eggs sold: [1] - [2] - [3] = 9}, \texttt{[5] money per egg: 2}, \texttt{[6] money per day: [4] * [5] = 18}. Line [4] cites lines 1 to 3, which are earlier (order holds). It types no plain number (grounding holds). And $16-3-4=9$ (arithmetic holds). So $\mathrm{pass}(4)=1\cdot1\cdot1=1$. All six lines pass, so the ledger is not flagged. \emph{Real failing example (Qwen2.5-7B, GraphWord).} The line \texttt{[6] cookies in large tin: [5] + [4] = 88}, with lines [5] and [4] equal to 40 and 38, gives $\mathrm{eval}=78\neq88$, so $\mathrm{pass}(6)=1\cdot1\cdot0=0$ and $f=6$.
+
+The answer parser reads a line \texttt{Answer: N}, a boxed number \texttt{\textbackslash boxed\{N\}}, or the last number of an answer sentence such as ``Answer: John is 515 miles from home''. The first version read only the first form (Section~\ref{sec:corrections}).
+
+\emph{Flag rate and verified-correct rate.} Over $N$ test problems,
+\begin{align}
+\mathrm{FlagRate}&=\frac{1}{N}\sum_{i=1}^{N}\mathrm{flag}_i,\label{eq:flagrate}\\
+\mathrm{VCR}&=\frac{1}{N}\sum_{i=1}^{N}\mathbb{1}[\hat a_i=a_i]\prod_{k=1}^{L_i}\mathrm{pass}_i(k).\label{eq:vcr}
+\end{align}
+\begin{wherelist}
+\item $\mathrm{flag}_i$ is the flag of the greedy ledger of problem $i$.
+\item $\hat a_i$ is the answer of that ledger and $a_i$ the gold answer. Answers match within a relative tolerance of $10^{-4}$.
+\item $L_i$ is the number of lines of the ledger, and the product is 1 only when every line passes.
+\end{wherelist}
+Accuracy alone rewards right answers reached by wrong steps. The verified-correct rate (VCR) counts a problem only when the answer is right \emph{and} every step is checked. (A ledger with no readable answer counts as wrong.) \emph{Real example.} The base Qwen2.5-7B flags \res{why-e4-q25base-flagged} of \res{why-e4-q25base-n} GSM8K test ledgers, so its flag rate is \res{st-q25_gsm8k_st-flag-base}. It has \res{why-e4-q25base-vcn} ledgers that are right and fully pass, so its VCR is $\res{why-e4-q25base-vcn}/\res{why-e4-q25base-n}=\res{st-q25_gsm8k_st-verified_correct-base}$.
+
+\emph{Repair and restart.} For a flagged ledger, \emph{repair} keeps the text before line $f$ and samples $m=4$ continuations at temperature 0.7. \emph{Restart} samples four new ledgers. In both cases the candidates with the fewest failing lines are kept and their majority answer is taken.
+
+\emph{Monitor on ledgers.} The monitor of Section~\ref{sec:monitor} is trained again on GSM8K ledgers, with the first failing line in place of $d_{\mathrm{val}}$:
+\begin{equation}
+y_t^{\mathrm{next}}=\mathbb{1}[\,f\ \text{exists and}\ t<f\le t+K\,],\qquad K=3,
+\label{eq:ynextledger}
+\end{equation}
+where $t$ is a ledger line before $f$, so the target asks whether one of the next three lines fails. Problems with even index train and odd index test. The monitor trained on synthetic tasks is also applied without any GSM8K training, once as is and once with its input statistics $\mu,\sigma$ recomputed on GSM8K.
+
+\emph{Stronger probes chosen on training data.} The first GSM8K probe used the best of four layers on the test half, which is optimistic. The final probe is chosen on the training half only, by three-fold cross-validation grouped by problem, among four options: (a) the layer and penalty, (b) all four layers joined, (c) a small multilayer perceptron, and (d) the probe score stacked with the three confidence features. The test half is scored once. The warning threshold is set out of fold on clean training CoTs, so that train scores are not over-confident. A persistence rule (warn only after $r=2$ or 3 risky statements in a row) is also tested. For few-label use, a probe is trained on $k\in\{25,50,100,200\}$ labelled GSM8K problems, from scratch or pulled towards the synthetic probe by an L2 prior.
+
+\subsection{Baseline: A Process Reward Model}
+\label{sec:m-prm}
+The strongest public step scorer used here is Qwen2.5-Math-PRM-7B \citep{zhang2025lessonsdevelopingprocessreward}. Each ledger line is a step. Its step risk and its running minimum are
+\begin{equation}
+\rho_t=1-P_{\mathrm{PRM}}\big(\text{good}\mid x,s_1,\dots,s_t\big),\qquad \rho_t^{\min}=\max_{u\le t}\rho_u.
+\label{eq:prm}
+\end{equation}
+\begin{wherelist}
+\item $x$ is the question and $s_1,\dots,s_t$ are the ledger lines up to and including line $t$.
+\item $P_{\mathrm{PRM}}(\text{good}\mid\cdot)$ is the PRM's probability that step $t$ is correct.
+\item $\rho_t^{\min}$ is the risk of the worst step so far (one minus the lowest step score).
+\end{wherelist}
+\emph{Prospective against retrospective.} The two detectors answer different questions. The PRM is \emph{retrospective}: $\rho_t$ judges the step $s_t$ that is already written. The probe is \emph{prospective}: its target in Eq.~\eqref{eq:ynextledger} asks whether one of the lines $t+1$, $t+2$ or $t+3$, which are not written yet, will fail. Only lines before $f$ are scored, so the failing line itself is never among the scored lines. A PRM can only warn early if a line before the error already looks wrong. The PRM is evaluated on exactly the same lines and test half as the GSM8K monitor. For a finished ledger, the CoT-level score is $\rho_L^{\min}$ over all $L$ lines, which does include the failing line.
+
+\subsection{Probabilistic Rollback}
+The checker finds the line where an error \emph{shows}. The error may start earlier. Probabilistic rollback treats the line to go back to as unknown and gives each candidate a probability. Let a ledger fail first at line $f$. Every line $c\in\{0,\dots,f\}$ is a candidate, where $c=0$ is a full restart. Going back to $c$ keeps lines $0$ to $c-1$ and lets the model write again from line $c$. The method estimates
+\begin{equation}
+\pi(c)=P\big(\text{pass}\wedge\text{correct}\mid\text{go back to } c\big),
+\end{equation}
+where ``pass'' means the new ledger passes the checker. $\pi$ is a logistic model on features of the candidate: the distance $f-c$, whether $c=f$ or $c=0$, whether $c$ is a written ancestor of $f$ through the $[k]$ references, whether it is a direct parent, the number of later lines that cite it, the failure type, and the probe risk, entropy and lowest log-probability of line $c$. The policy sorts candidates by $\pi(c)$. It goes back to the most probable line first. If the new ledger still fails the checker, it goes to the next line. It stops at the first ledger that passes or after a budget of $B$ tries.
+
+\emph{Ground truth.} For every failing ledger the model writes again from every candidate, four times without a hint and twice with a hint (``line $[c]$ or a later line may be wrong; recompute from $[c]$ carefully''). This gives the true fix rate of every line:
+\begin{equation}
+\begin{gathered}
+F(c)=\hat\pi(c)=\frac{1}{m}\sum_{j=1}^{m}p(s_{c,j})\,a(s_{c,j}),\\
+c^{*}=\arg\max_{c\in\{0,\dots,f\}}F(c).
+\end{gathered}
+\label{eq:fix}
+\end{equation}
+\begin{wherelist}
+\item $s_{c,1},\dots,s_{c,m}$ are the $m=4$ saved continuations when the model writes again from line $c$.
+\item $p(s)=1$ when the new ledger passes the checker, and $a(s)=1$ when its answer is right.
+\item $F(c)$ is the fix rate of line $c$: the share of tries from $c$ that are both checked and right.
+\item $c^{*}$ is the best line to go back to. When several lines tie, the failing line counts as best if it is among them.
+\end{wherelist}
+The first hypothesis is measured as
+\begin{equation}
+\mathrm{H1}=P\big(c^{*}\neq f\mid \max_c F(c)>0\big),
+\label{eq:h1}
+\end{equation}
+the share of fixable failures whose best line is not the failing line. \emph{Example.} For Qwen3-8B the failing line is best in \res{rb-h1-Qwen3-8B} of fixable failures, so $\mathrm{H1}=1-\res{rb-h1-Qwen3-8B}=0.76$: in three of four cases an earlier line is a better place to go back to.
+
+The model for $\pi$ is fitted on problems with even index and tested on problems with odd index. Every policy is then replayed on the same samples, so all policies are compared at the same budget. The baselines are a full restart, going back to the failing line (the local repair above), a random order, a fixed rule (written ancestors by risk) and an oracle order that uses the true fix rates (an upper bound).
+
+\emph{Formal replay.} A policy is an ordered list $(c_1,c_2,\dots)$. With budget $B$ it takes the next unused sample of $c_1,c_2,\dots$ in turn and stops at the first sample that passes the checker. Its answer is that sample's answer, or the answer of the last try. All policies read the same saved samples, so they differ only in the order.
+
+\emph{Hypotheses.} H1: the best line is often not the failing line. H2: the learned order beats every fixed rule at the same budget. H3: two or three ranked tries come close to the oracle with fewer tokens than restarts. H4: the written references carry the signal. H5: hidden-state risk adds to text-only features. H6: a hint at the chosen line helps.
+
+\emph{Second round: hinted restart and a portfolio.} Three new arms are sampled four times for every failing ledger. \emph{Restart with hint} starts again from the question with the note ``an earlier attempt made a mistake at line $[k]$ ($r$ check failed); solve the whole problem again from the start'', where $r$ is the checker's reason. \emph{Reason hint} goes back to the failing line with the same note. A \emph{dynamic portfolio} orders all arms per failure by a logistic model of $P(\text{pass}\wedge\text{correct}\mid\text{failure features},\text{arm})$, fitted on even problem ids. The features are the failing line, its relative position, the ledger length, the failure type and their products with the arm.
+
+\emph{Reliable estimate of one try.} With all $m=4$ samples the expected one-try accuracy of arm $A$ on failure $i$ and the paired effect of the hint are
+\begin{equation}
+\begin{gathered}
+\bar a_A(i)=\frac1m\sum_{j=1}^{m}a(s^{A}_{i,j}),\\
+\Delta=\frac{1}{|I|}\sum_{i\in I}\big(\bar a_{\mathrm{hint}}(i)-\bar a_{\mathrm{restart}}(i)\big).
+\end{gathered}
+\label{eq:hintdelta}
+\end{equation}
+\begin{wherelist}
+\item $s^{A}_{i,j}$ is sample $j$ of arm $A$ for failure $i$, and $a(\cdot)=1$ when its answer is right.
+\item $I$ is the set of held-out failures (odd problem ids).
+\end{wherelist}
+This estimate has less sampling noise than one that uses the first sample only.
+
+\emph{Problem-level (cluster) bootstrap.} One problem gives several failing ledgers (the greedy one and sampled ones), and they share the same question. So the interval of $\Delta$ is computed twice. The failure bootstrap draws $|I|$ failures with replacement. The problem bootstrap draws whole problems:
+\begin{equation}
+\Delta^{(b)}=\frac{\sum_{q\in Q^{(b)}}\sum_{i\in I_q}\delta_i}{\sum_{q\in Q^{(b)}}|I_q|},\qquad b=1,\dots,2000,
+\label{eq:cluster}
+\end{equation}
+\begin{wherelist}
+\item $\delta_i=\bar a_{\mathrm{hint}}(i)-\bar a_{\mathrm{restart}}(i)$ is the difference for failure $i$.
+\item $I_q$ is the set of held-out failures of problem $q$.
+\item $Q^{(b)}$ is a sample, with replacement, of as many problems as there are held-out problems.
+\end{wherelist}
+The 95\% interval is the 2.5 and 97.5 percentiles of the $\Delta^{(b)}$. \emph{Example.} For Qwen3-8B the \res{rh-nf-Qwen3-8B} held-out failures come from only \res{rh-np-Qwen3-8B} problems. The failure bootstrap treats them as \res{rh-nf-Qwen3-8B} independent items. The problem bootstrap treats them as \res{rh-np-Qwen3-8B}, and its interval is about twice as wide (Section~\ref{sec:mech-hint}).
+
+\subsection{Reverse-Order Probability Rollback}
+\label{sec:m-probroll}
+Probabilistic rollback learns which line to go back to from features of the lines. A second idea asks the question directly, one line at a time, starting from the end. A failing ledger has lines $X_1,\dots,X_f$ before the failing line, and its answer $Y$ is not trusted. Going back to candidate $c$ keeps the first $c$ lines and lets the model write the rest again. For every candidate the method asks how likely it is that the answer becomes right:
+\begin{equation}
+p_c=P\big(Y\ \text{right}\mid X_1,\dots,X_c\big),\qquad c=f,\,f-1,\,\dots,\,0,
+\label{eq:pc}
+\end{equation}
+\begin{wherelist}
+\item $X_1,\dots,X_c$ are the $c$ lines that are kept. For $c=0$ no line is kept, which is a full restart.
+\item $Y$ is the final answer of the new ledger, and ``right'' means that it equals the gold answer.
+\item The candidates are visited in reverse order, from the last kept line $c=f$ back to $c=0$.
+\end{wherelist}
+Reading $p_c$ in reverse order shows where the reasoning breaks. If $p_c$ is high when the first $c-1$ lines are kept but low when line $c$ is also kept, then line $c$ is the step that spoils the answer, and the model should go back to just before it. \emph{Toy example.} A ledger fails at line 4. The estimates are $p_3=0.1$, $p_2=0.2$, $p_1=0.7$ and $p_0=0.6$. Walking back from $c=3$, the largest rise comes between $c=2$ and $c=1$ ($0.7-0.2=0.5$). So line 2 is the step that breaks the reasoning, and the model goes back to keep only line 1.
+
+At test time the gold answer is unknown, so $p_c$ must be estimated. Two estimates are tested.
+
+\emph{Method 1: estimate with rewrites.} The model writes again from each candidate $s=1$ time. The free checker replaces the unknown gold answer:
+\begin{equation}
+\hat p_c=\frac{1}{s}\sum_{j=1}^{s}\mathrm{pass}(r_{c,j}),
+\end{equation}
+\begin{wherelist}
+\item $r_{c,j}$ is rewrite $j$ from candidate $c$, and $\mathrm{pass}(r)=1$ when every line of the new ledger passes the checker.
+\item $s=1$ is the number of rewrites per candidate spent on the estimate.
+\end{wherelist}
+Three rules then choose the line. The argmax rule goes to the candidate with the highest $\hat p_c$ (ties go to the later candidate). The drop rule walks in reverse order and goes to the candidate $c$ with the largest rise $\hat p_c-\hat p_{c'}$, where $c'$ is the next later candidate; with no rise it restarts. The first-ok rule walks in reverse order and stops at the first candidate with $\hat p_c\ge\tau$, where the threshold $\tau\in\{0.25,0.5,0.75,1\}$ is chosen on even problem ids. At the chosen line the remaining saved rewrites are used: the first rewrite that passes the checker gives the answer, otherwise the majority answer. Every rule is compared with a restart that gets the same number of generations.
+
+\emph{Method 2: estimate from the hidden state.} No rewrite is spent on the estimate. A ridge regression reads $p_c$ from the hidden state at the end of the last kept line $X_c$:
+\begin{equation}
+\hat p_c=w^{\top}\,\frac{\big[h_\ell(e_c);\,c/f\big]-\mu}{\sigma}+b,\qquad \hat p_0=\bar F_0,
+\end{equation}
+\begin{wherelist}
+\item $h_\ell(e_c)$ is the hidden state at layer $\ell$ at the last token of line $X_c$, and $c/f$ is the relative position of the candidate.
+\item $\mu$ and $\sigma$ standardise the features with the training mean and standard deviation, and $w$ and $b$ are the ridge weights.
+\item The training target is the true fix rate $F(c)$ of Eq.~\eqref{eq:fix}, the share of four plain rewrites from $c$ that pass the checker and are right.
+\item $\bar F_0$ is the mean restart fix rate over the training failures, because a restart keeps no line and has no hidden state.
+\end{wherelist}
+The layer and the ridge penalty (10, 100, 1,000 or 10,000) are chosen by three-fold cross-validation grouped by problem on even problem ids, using the rank correlation with $F(c)$. Two rules are tested: the argmax rule and the drop rule of Method~1, now on $\hat p_c$ from the probe. Both spend four rewrites at the chosen line, the same budget as a restart with four generations. The data come from the exhaustive rollback runs above (four plain rewrites from every candidate of every failing GSM8K ledger) and the hidden states of the GSM8K monitor. A larger training set, with rollback data on 3,000 GSM8K training problems for two models, is the third test (Section~\ref{sec:res-probroll}).
+
+\subsection{Error Injection Into the Model's Own Ledger}
+A ledger that passes every check is a small exact graph made by the model. For such a ledger with lines $1,\dots,L$ and $L\ge3$, a \emph{computed} line $k<L$ (a line with an expression before its value) with at least one descendant is chosen, and its value is changed. The expected value of every later line then follows by a recursion over the ledger:
+\begin{equation}
+\begin{gathered}
+\hat x_k'=\hat x_k+\max\!\big(1,\ \mathrm{round}(0.5\,|\hat x_k|)\big),\\
+x_j'=\begin{cases}\mathrm{eval}(\varepsilon_j;\,x')&j\in\mathrm{De}(k),\\ \hat x_j&\text{otherwise,}\end{cases}
+\end{gathered}
+\label{eq:inject}
+\end{equation}
+\begin{wherelist}
+\item $\hat x_k'$ is the corrupted value written on line $k$.
+\item $\mathrm{De}(k)$ is the set of later lines that depend on line $k$, directly or through other lines, by the $[j]$ references.
+\item $\mathrm{eval}(\varepsilon_j;x')$ evaluates the expression of line $j$ with the new values $x'$ of the lines it cites.
+\end{wherelist}
+The model receives the ledger up to the changed line and continues greedily. Let $W_{\mathrm{D}}$ be the dependent lines and $W_{\mathrm{N}}$ the other later lines that the model writes again, with new values $\tilde x_j$. Three rates are measured per injection and averaged over injections:
+\begin{align}
+\mathrm{Hit}&=\frac{1}{|W_{\mathrm{D}}|}\sum_{j\in W_{\mathrm{D}}}\mathbb{1}[\tilde x_j=x_j'],\label{eq:hit}\\
+\mathrm{Revert}&=\frac{1}{|W_{\mathrm{D}}|}\sum_{j\in W_{\mathrm{D}}}\mathbb{1}[\tilde x_j=\hat x_j],\label{eq:revert}\\
+\mathrm{Leak}&=\frac{1}{|W_{\mathrm{N}}|}\sum_{j\in W_{\mathrm{N}}}\mathbb{1}[\tilde x_j\neq\hat x_j].\label{eq:leak}
+\end{align}
+\begin{wherelist}
+\item Hit (propagate): a dependent line takes the value implied by the corrupted line. This is what a model that uses its written steps should do.
+\item Revert (silent correction): a dependent line goes back to its original value, as if the change were ignored.
+\item Leak: a line that does not depend on the change still changes.
+\end{wherelist}
+Together they form the PSL triple. \emph{Real example (Qwen3-4B, GSM8K problem 1).} The ledger is \texttt{[1] blue fiber: 2}, \texttt{[2] white fiber: [1] / 2 = 1}, \texttt{[3] total bolts: [1] + [2] = 3}. Line [2] is changed to $1+\max(1,\mathrm{round}(0.5))=2$. Line [3] depends on it, so its expected value becomes $x_3'=2+2=4$. The model continues with \texttt{[3] total bolts: [1] + [2] = 4} and \texttt{Answer: 4}, so Hit $=1$, Revert $=0$, and the answer follows the corruption. The study also records whether the final answer changed, follows the corrupted value or returns to the original answer. Two injections per problem are used.
+
+The first version of this code also chose lines that only restate a given number, such as \texttt{[1] fiber: 2}. Its rule replaced the number after the last equals sign, and such a line has none, so the injection changed nothing (a \emph{no-op}). Later lines then ``return'' to the true value for a trivial reason. It also missed line numbers written with a space, such as \texttt{[2 ]}. Both faults are fixed, and only the fixed version is used for claims (Section~\ref{sec:corrections}).
+
+\subsection{Looking Inside the Model}
+\emph{Value probes.} A ridge regression (a logistic regression for circuit bits) is trained to read the true value of the node written at statement $i+k$ from $z_i^{(\ell)}$. Accuracy is the share of test statements decoded exactly after rounding. A baseline predicts the same target from the current value alone. For $k=0$ this checks that written values are readable. For $k\ge1$ a probe that beats the baseline would show that the model computes ahead of what it writes.
+
+\emph{Silent Computation Index.} Some needed nodes are never written. If the model still computes them, a $k=0$ value probe applied at the first statement that uses such a node should decode it. The Silent Computation Index is
+\begin{equation}
+\mathrm{SCI}=\frac{\text{exact-decode rate of never-written needed nodes}}{\text{exact-decode rate of written nodes}}.
+\end{equation}
+SCI near 1 means skipped values are held internally as well as written ones. SCI near 0 means they are not computed at all.
+
+\emph{Transfer tests.} The monitor is tested on circuit value, a family it never saw. Two fixes are tried: centring the features within each family, and training on two families and testing on the third (leave one family out). An in-house probe trained on circuit gives the reference.
+
+\emph{Disagreement.} As a label-free backup, four short continuations (48 tokens) are sampled after each statement, and disagreement is one minus the share of the most common next statement.
+
+\subsection{Ledgers as a Verifier and Step-Level Voting}
+\label{sec:m-select}
+Writing a ledger costs accuracy (Section~\ref{sec:results}). So the ledgers can be used only to check the answer of a free CoT. For each problem there is a plain greedy answer $\hat a_0$ and a set $\mathcal L$ of six ledgers (greedy and five samples). Let $V(a)$ be the number of checker-passing ledgers in $\mathcal L$ with answer $a$. Three rules are compared.
+\begin{itemize}
+\item \emph{Verified vote}: the majority answer among checker-passing ledgers, with the plain majority as fallback.
+\item \emph{Hybrid switch}: keep $\hat a_0$ unless some $a\neq\hat a_0$ has $V(a)\ge j$ and $V(a)>V(\hat a_0)$.
+\item \emph{Verification tag}: keep $\hat a_0$ and mark it as verified when $V(\hat a_0)\ge1$.
+\end{itemize}
+The threshold $j$ and the pool of ledgers are chosen on even problem ids.
+
+\emph{Re-execution vote.} Every ledger is first re-executed: each line is recomputed from its own expression with the recomputed values of the lines it cites,
+\begin{equation}
+\begin{gathered}
+\tilde x_k=\mathrm{eval}\big(\varepsilon_k;\ \tilde x_1,\dots,\tilde x_{k-1}\big),\\
+\hat a^{\mathrm{rex}}=\arg\max_a\sum_{\ell\in\mathcal L}\mathbb{1}[\tilde x^{(\ell)}_{\mathrm{last}}=a],
+\end{gathered}
+\label{eq:rex}
+\end{equation}
+\begin{wherelist}
+\item $\tilde x_k$ is the re-executed value of line $k$. A line with no expression keeps its written value.
+\item $\tilde x^{(\ell)}_{\mathrm{last}}$ is the re-executed value of the line that ledger $\ell$ gives as its answer.
+\end{wherelist}
+So an arithmetic slip is corrected and the correction flows to later lines. \emph{Real example.} In the GraphWord line \texttt{[6] cookies in large tin: [5] + [4] = 88}, re-execution gives $\tilde x_6=40+38=78$, and every later line that cites [6] uses 78.
+
+\emph{Consensus Derivation Search (CDS).} Different samples make different mistakes, but most of their single steps are right. So CDS votes on steps instead of answers. Let $\mathrm{sup}(v)$ be the number of re-executed ledgers that contain value $v$ on some line. Let $E$ be the numbers of the question. For a subset $S\subseteq E$ and a value $v$, a coin-change style dynamic program with memoisation on $S$ finds the best-supported expression tree:
+\begin{equation}
+\mathrm{best}[S][v]=\mathrm{sup}(v)+\max\big(\mathrm{best}[A][x]+\mathrm{best}[B][y]\big),
+\end{equation}
+where the maximum runs over all splits of $S$ into disjoint non-empty sets $A$ and $B$ and over all $x$, $y$ and operations $\circ\in\{+,-,\times,\div\}$ with $x\circ y=v$. Only the top $K$ values per set are kept. The answer maximises $\mathrm{best}[S][r]+\lambda\cdot\mathrm{votes}(r)$ over sets $S$ and over roots $r$ that some ledger states or re-executes. $K$ and $\lambda$ are chosen on even ids.
+
+\emph{Strict reverse search and its null control.} The reverse search asks whether a candidate answer $t$ can be built from the numbers of the question:
+\begin{equation}
+\mathrm{reach}(t)=\mathbb{1}\big[\exists\,T\in\mathcal T_k(E\cup U'):\ \mathrm{val}(T)=t\big].
+\label{eq:reach}
+\end{equation}
+\begin{wherelist}
+\item $E$ is the multiset of numbers in the question, each used at most once.
+\item $U'$ is at most one unit constant from $\{7,12,24,52,60,100\}$, which costs one operation.
+\item $\mathcal T_k(\cdot)$ is the set of expression trees with exactly $k$ operations from $+,-,\times,\div$ over these numbers, and $\mathrm{val}(T)$ is the value of tree $T$.
+\item $k$ is the number of computed lines in the model's greedy ledger.
+\end{wherelist}
+A test that accepts almost anything is useless. So it is checked against decoy answers $D(a)=\{a\pm1,\ a+10,\ 1.5a,\ 2a\}$ made from the gold answer $a$:
+\begin{equation}
+\begin{gathered}
+\mathrm{Gold}=\frac1N\sum_i\mathrm{reach}(a_i),\\
+\mathrm{Decoy}=\frac{1}{5N}\sum_i\sum_{t\in D(a_i)}\mathrm{reach}(t).
+\end{gathered}
+\label{eq:null}
+\end{equation}
+A useful search has Gold far above Decoy. \emph{Example.} The first, loose search reached \res{rev1-gsm8k-gold} of gold answers and \res{rev1-gsm8k-decoy} of decoys on GSM8K, so it was almost no evidence. The strict search reaches \res{rev-gsm8k-gold} against \res{rev-gsm8k-decoy}. A structural diagnosis then compares each line of a wrong ledger with the sub-results of the gold derivations and names the first divergence: arithmetic slip, wrong number, wrong operation, skipped step or stopped early.
+
+\subsection{Check $\to$ Hint $\to$ Restart}
+\label{sec:m-chr}
+Check, hint and restart (CHR) joins the parts that worked into one test-time method. (1) The answer is the plain greedy CoT. (2) The six ledgers are only a checker: if at least one checker-passing ledger agrees with the plain answer, the answer is accepted and tagged as verified. (3) Otherwise the model restarts twice with a hint that names the first failing line of the greedy ledger and the checker's reason (or says that the answer could not be verified). (4) The final answer is the first hinted ledger that passes the checker, else the majority over the plain answer, the hinted answers and the passing ledgers. In symbols,
+\begin{equation}
+\hat a^{\mathrm{CHR}}=\begin{cases}\hat a_0 & \text{if } V(\hat a_0)\ge1,\\ \hat a_{\mathrm{hint}} & \text{else if a hinted ledger passes},\\ \mathrm{maj}(\mathcal A) & \text{otherwise,}\end{cases}
+\label{eq:chr}
+\end{equation}
+\begin{wherelist}
+\item $\hat a_0$ is the plain greedy answer, and $V(\hat a_0)$ is the number of checker-passing ledgers that give the same answer.
+\item $\hat a_{\mathrm{hint}}$ is the answer of the first hinted ledger that passes the checker.
+\item $\mathcal A$ holds the plain answer, the hinted answers and the answers of the passing ledgers, and $\mathrm{maj}$ takes the most common one.
+\end{wherelist}
+The baseline is plain self-consistency (SC) over the plain greedy answer and four plain samples, generated in the same run. The tokens of every policy are counted. A \emph{gate} variant changes only step (4). For problems with no backing ledger it picks one of several rules (keep plain, SC, a weighted vote over plain samples and passing hinted ledgers, or override only when hinted ledgers agree with a plain sample). The rule is chosen on even ids by a replay of the saved texts.
+
+\subsection{Metrics}
+Table~\ref{tab:metrics} lists the twelve metrics proposed in this study. All are computed from the saved runs.
+
+\begin{table}[H]
+\caption{Metrics proposed in this study.}
+\label{tab:metrics}
+\centering
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|p{12.5cm}|}
+\hline
+Metric & Definition \\
+\hline
+EW-AUROC@$K$ & AUROC of a detector for ``a wrong value within the next $K$ statements'' on unseen problems ($K=3$ in the main tables), Eq.~\eqref{eq:auroc}. \\
+\hline
+Divergence Lead Time (DLT) & $d_{\mathrm{val}}-w$ over diverging CoTs that are warned before the first wrong value. \\
+\hline
+Skipped-Dependency Rate (SDR) & Share of statements written before at least one of their parents in $\Gs$ (see the Online Appendix). \\
+\hline
+Verified-Correct Rate (VCR) & Share of problems with a right answer and no failing ledger line, Eq.~\eqref{eq:vcr}. \\
+\hline
+Causal Localisation Gain (CLG) & Accuracy after resampling at the warning minus accuracy after resampling at a random statement, same budget. \\
+\hline
+Repair Efficiency (RE) & Accuracy gain over the original per 1,000 extra tokens, compared with a full restart. \\
+\hline
+Silent Computation Index (SCI) & Exact-decode rate of never-written needed nodes divided by that of written nodes. \\
+\hline
+Lookahead Depth (LD) & Largest $k$ for which a value probe reads the value written $k$ statements later clearly better than the current-value baseline. \\
+\hline
+PSL triple & After error injection: propagate (hit), silent correction (revert) and leak rates, Eqs.~\eqref{eq:hit} to~\eqref{eq:leak}. \\
+\hline
+Transfer Gap (TG) & In-family EW-AUROC minus cross-family EW-AUROC of the same kind of detector. \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}

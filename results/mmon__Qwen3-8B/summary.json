@@ -1,0 +1,150 @@
+{
+ "n_train_ex": 3886,
+ "n_test_ex": 3765,
+ "pos_rate_train": 0.291044776119403,
+ "layers": {},
+ "auroc": {
+  "y_next": {
+   "test_in": {
+    "n": 1949,
+    "pos_rate": 0.2668034889687019,
+    "entropy": 0.5244132529471928,
+    "neg_min_logprob": 0.5092069494536254,
+    "position": 0.426174166980675,
+    "confidence_combo": 0.5875349895031491,
+    "probe_L9": 0.6662189804597083,
+    "probe_L18": 0.6949413252947193,
+    "probe_L27": 0.6991629434246649,
+    "probe_L35": 0.6769802713032244
+   },
+   "test_ood_circuit": {
+    "n": 1816,
+    "pos_rate": 0.05506607929515418,
+    "entropy": 0.4874446386946387,
+    "neg_min_logprob": 0.479032634032634,
+    "position": 0.39967365967365975,
+    "confidence_combo": 0.6017307692307692,
+    "probe_L9": 0.3614947552447553,
+    "probe_L18": 0.7515646853146853,
+    "probe_L27": 0.627287296037296,
+    "probe_L35": 0.5128642191142191
+   }
+  },
+  "y_next_dep": {
+   "test_in": {
+    "n": 1949,
+    "pos_rate": 0.17701385325808106,
+    "entropy": 0.7001789005746503,
+    "neg_min_logprob": 0.6506180201669738,
+    "position": 0.2474231088944306,
+    "confidence_combo": 0.7653059380534172,
+    "probe_L9": 0.7736130687773319,
+    "probe_L18": 0.7797553218403267,
+    "probe_L27": 0.7927084462756153,
+    "probe_L35": 0.7963045285337381
+   },
+   "test_ood_circuit": {
+    "n": 1816,
+    "pos_rate": 0.022577092511013214,
+    "entropy": 0.7266575060116798,
+    "neg_min_logprob": 0.7309103400893164,
+    "position": 0.29084163517691514,
+    "confidence_combo": 0.722603916180007,
+    "probe_L9": 0.6236344898660254,
+    "probe_L18": 0.49565097904500177,
+    "probe_L27": 0.5672552387495706,
+    "probe_L35": 0.5917554105118517
+   }
+  },
+  "y_final": {
+   "test_in": {
+    "n": 1949,
+    "pos_rate": 0.4335556695741406,
+    "entropy": 0.6034661478432382,
+    "neg_min_logprob": 0.6199521910642313,
+    "position": 0.4270635022725323,
+    "confidence_combo": 0.5922916130692051,
+    "probe_L9": 0.8135440785524398,
+    "probe_L18": 0.8371741274333248,
+    "probe_L27": 0.8209651830889289,
+    "probe_L35": 0.8333579881656805
+   },
+   "test_ood_circuit": {
+    "n": 1816,
+    "pos_rate": 0.0,
+    "entropy": null,
+    "neg_min_logprob": null,
+    "position": null,
+    "confidence_combo": null,
+    "probe_L9": null,
+    "probe_L18": null,
+    "probe_L27": null,
+    "probe_L35": null
+   }
+  }
+ },
+ "divergence_types": {
+  "dep_divergence_rate": 0.43613707165109034,
+  "value_divergence_rate": 0.42990654205607476
+ },
+ "best_layer": 18,
+ "thresholds": {
+  "0.05": 0.5005469918251038,
+  "0.1": 0.07106977701187134,
+  "0.2": -0.523144543170929
+ },
+ "early_warning": {
+  "test_in": {
+   "0.05": {
+    "recall_divergent": 0.6945812807881774,
+    "mean_lead": 2.8652482269503547,
+    "false_alarm_clean": 0.37735849056603776,
+    "recall_wrong_final": 0.702020202020202,
+    "n_divergent": 203,
+    "n_clean": 106
+   },
+   "0.1": {
+    "recall_divergent": 0.7881773399014779,
+    "mean_lead": 3.05,
+    "false_alarm_clean": 0.4811320754716981,
+    "recall_wrong_final": 0.7929292929292929,
+    "n_divergent": 203,
+    "n_clean": 106
+   },
+   "0.2": {
+    "recall_divergent": 0.8620689655172413,
+    "mean_lead": 3.382857142857143,
+    "false_alarm_clean": 0.6132075471698113,
+    "recall_wrong_final": 0.8737373737373737,
+    "n_divergent": 203,
+    "n_clean": 106
+   }
+  },
+  "test_ood_circuit": {
+   "0.05": {
+    "recall_divergent": 0.9230769230769231,
+    "mean_lead": 3.9722222222222223,
+    "false_alarm_clean": 0.4444444444444444,
+    "recall_wrong_final": 0.0,
+    "n_divergent": 39,
+    "n_clean": 189
+   },
+   "0.1": {
+    "recall_divergent": 0.9230769230769231,
+    "mean_lead": 4.027777777777778,
+    "false_alarm_clean": 0.5026455026455027,
+    "recall_wrong_final": 0.0,
+    "n_divergent": 39,
+    "n_clean": 189
+   },
+   "0.2": {
+    "recall_divergent": 0.9230769230769231,
+    "mean_lead": 4.138888888888889,
+    "false_alarm_clean": 0.5502645502645502,
+    "recall_wrong_final": 0.0,
+    "n_divergent": 39,
+    "n_clean": 189
+   }
+  }
+ }
+}

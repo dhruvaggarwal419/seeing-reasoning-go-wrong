@@ -1,0 +1,27 @@
+\begin{table}[!htbp]
+\caption{Reverse-order probability rollback, Method~2 (Section~\ref{sec:m-probroll}): $p_c$ is read from the hidden state by a ridge probe, with no extra rewrites. Layer: layer chosen by grouped cross-validation on even problem ids. $\rho$ CV and $\rho$ test: Spearman rank correlation of the predicted and the true fix rate on the training folds and on the test half. Train rows: candidate lines used for training. $n$: held-out failures. Restart: accuracy of a restart with four generations. Every rule spends four generations at its chosen line; differences against the restart with 95\% bootstrap intervals over failures. Qwen3-8B has no saved GSM8K hidden states.}
+\label{tab:probroll2}
+\centering
+\renewcommand{\arraystretch}{1.55}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|c|c|c|c|c|c|c|c|c|}
+\hline
+Model & Layer & $\rho$ CV & $\rho$ test & Train rows & $n$ & Restart & Value argmax & Value drop & Oracle \\
+\hline
+Qwen3-4B & 9 & 0.23 & -0.01 & 529 & 177 & 0.565 & \shortstack{\rule{0pt}{2.4ex}-0.186\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.249, -0.130]}} & \shortstack{\rule{0pt}{2.4ex}-0.096\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.158, -0.028]}} & \shortstack{\rule{0pt}{2.4ex}+0.102\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[+0.062, +0.147]}} \\
+\hline
+Qwen3-8B & \multicolumn{8}{c|}{no GSM8K hidden states} \\
+\hline
+Qwen2.5-7B & 27 & 0.15 & 0.10 & 412 & 151 & 0.629 & \shortstack{\rule{0pt}{2.4ex}-0.060\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.119, -0.006]}} & \shortstack{\rule{0pt}{2.4ex}-0.013\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.066, +0.040]}} & \shortstack{\rule{0pt}{2.4ex}+0.046\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[+0.013, +0.086]}} \\
+\hline
+Phi-3.5-mini & 24 & 0.32 & 0.09 & 644 & 166 & 0.657 & \shortstack{\rule{0pt}{2.4ex}-0.072\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.120, -0.024]}} & \shortstack{\rule{0pt}{2.4ex}-0.090\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.145, -0.048]}} & \shortstack{\rule{0pt}{2.4ex}+0.030\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.012, +0.072]}} \\
+\hline
+Yi-1.5-9B & 24 & 0.38 & 0.20 & 449 & 130 & 0.562 & \shortstack{\rule{0pt}{2.4ex}-0.077\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.162, +0.008]}} & \shortstack{\rule{0pt}{2.4ex}-0.062\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.115, -0.008]}} & \shortstack{\rule{0pt}{2.4ex}+0.100\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[+0.038, +0.162]}} \\
+\hline
+Mistral-7B & 16 & 0.06 & 0.09 & 565 & 192 & 0.406 & \shortstack{\rule{0pt}{2.4ex}-0.047\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.115, +0.021]}} & \shortstack{\rule{0pt}{2.4ex}-0.026\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[-0.083, +0.031]}} & \shortstack{\rule{0pt}{2.4ex}+0.120\\{\scriptsize \rule[-1.1ex]{0pt}{0pt}[+0.078, +0.167]}} \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}

@@ -1,0 +1,85 @@
+\section{Background}
+\label{sec:background}
+
+This section fixes the notation used in the rest of the paper. It explains how an LLM writes text, what a hidden state is, how a linear probe is trained and scored, what a computation graph is, and how process reward models and self-consistency work.
+
+\subsection{Autoregressive Generation}
+An LLM with weights $\theta$ gives a probability to a sequence of tokens $x=(x_1,\dots,x_T)$ by the chain rule:
+\begin{equation}
+p_\theta(x)=\prod_{t=1}^{T}p_\theta(x_t\mid x_{<t}),
+\end{equation}
+where $x_{<t}$ is the prompt together with all tokens written before position $t$. At each step the model gives a probability to every token in its vocabulary $\mathcal{V}$. Greedy decoding picks the most likely token,
+\begin{equation}
+x_t=\arg\max_{v\in\mathcal{V}}p_\theta(v\mid x_{<t}).
+\end{equation}
+Sampling with temperature $T>0$ draws $x_t$ from the distribution $\propto p_\theta(v\mid x_{<t})^{1/T}$. Nucleus sampling with parameter $p$ keeps only the smallest set of most likely tokens whose total probability is at least $p$ and samples from that set after renormalising. A CoT is the text that the model writes between the question and the final answer.
+
+Two confidence signals come directly from these probabilities. The entropy of the next-token distribution at position $t$ is
+\begin{equation}
+H_t=-\sum_{v\in\mathcal{V}}p_\theta(v\mid x_{<t})\log p_\theta(v\mid x_{<t}).
+\label{eq:entropy}
+\end{equation}
+The log-probability of the chosen token is $\log p_\theta(x_t\mid x_{<t})$. High entropy or a low log-probability means that the model is unsure about the next token.
+
+\subsection{Hidden States}
+A decoder-only transformer with $L$ layers keeps one vector per token at every layer. Let $h_0(t)\in\mathbb{R}^d$ be the embedding of token $t$. Each layer adds the output of an attention block and of a feed-forward block to this vector:
+\begin{align}
+\tilde h_\ell(t)&=h_{\ell-1}(t)+\mathrm{Attn}_\ell\big(h_{\ell-1}(1),\dots,h_{\ell-1}(t)\big),\\
+h_\ell(t)&=\tilde h_\ell(t)+\mathrm{MLP}_\ell\big(\tilde h_\ell(t)\big),
+\end{align}
+with layer normalisation inside each block (omitted here). The vector $h_\ell(t)$ is the hidden state of token $t$ at layer $\ell$. The attention is causal, so $h_\ell(t)$ depends only on tokens $1$ to $t$. This matters for early warning. A score computed from $h_\ell(t)$ uses no information from text that comes after position $t$. The next-token distribution is a linear map of the last hidden state followed by a softmax.
+
+\subsection{Linear Probes}
+A linear probe is a simple classifier that reads a property from a hidden state \citep{Belinkov_2022}. Given training pairs $(z_i,y_i)$ with $z_i\in\mathbb{R}^d$ and $y_i\in\{0,1\}$, the features are first standardised with the training mean $\mu$ and standard deviation $\sigma$, taken per dimension. Logistic regression then models
+\begin{equation}
+P(y_i=1\mid z_i)=\mathrm{sigmoid}\big(w^{\top}\tilde z_i+b\big),\qquad \tilde z_i=\frac{z_i-\mu}{\sigma}.
+\end{equation}
+The weights minimise the weighted log loss with an L2 penalty,
+\begin{equation}
+\min_{w,b}\ \frac{1}{2}\lVert w\rVert^2+C\sum_{i}\omega_{y_i}\,\ell_i,
+\end{equation}
+\begin{equation}
+\ell_i=-y_i\log q_i-(1-y_i)\log(1-q_i),
+\end{equation}
+with $q_i=\mathrm{sigmoid}(w^{\top}\tilde z_i+b)$,
+where $C>0$ sets the strength of the penalty (a small $C$ gives a strong penalty) and $\omega_y=N/(2N_y)$ gives both classes the same total weight when there are $N_y$ examples of class $y$ among $N$. This is the form used by scikit-learn \citep{pedregosa2011scikit}, which the study uses. A strong penalty matters here because the hidden size $d$ (between 2,560 and 4,096 for the models in this study) is large compared with the number of training problems, and statements from one problem are strongly related. For values that are numbers rather than labels, the study uses ridge regression, which minimises the squared error plus $\alpha\lVert w\rVert^2$.
+
+A probe can reach a high score by learning the task from the features rather than reading what the model represents \citep{hewitt2019designing}. For this reason the study always compares a probe with a baseline that uses no hidden state, and it trains and tests on different problems.
+
+\subsection{AUROC and Bootstrap Intervals}
+Let a detector give a score $s$ to every example, where a higher score means ``more likely positive''. The area under the receiver operating characteristic curve (AUROC) is the chance that a random positive example scores higher than a random negative one \citep{hanley1982meaning}. With $P$ positive scores $s^{+}_i$ and $N$ negative scores $s^{-}_j$,
+\begin{equation}
+\mathrm{AUROC}=\frac{1}{PN}\sum_{i=1}^{P}\sum_{j=1}^{N}\Big(\mathbb{1}[s^{+}_i>s^{-}_j]+\tfrac{1}{2}\mathbb{1}[s^{+}_i=s^{-}_j]\Big).
+\end{equation}
+A value of 0.5 is chance and 1 is perfect. A value below 0.5 means that the score points the wrong way. AUROC does not depend on a threshold, and it does not change when the share of positive examples changes. This makes it suitable here, because the share of statements followed by an error differs a lot between models.
+
+Confidence intervals (CIs) come from the bootstrap \citep{efron1979bootstrap}. The test set is resampled with replacement $B=1{,}000$ times, the statistic is computed on each resample, and the 95\% interval is given by the 2.5 and 97.5 percentiles of the $B$ values. Statements from the same problem are not independent. So the study resamples whole problems (a cluster bootstrap) and keeps all statements of a chosen problem together. To compare two detectors on the same data, the difference of their AUROCs is computed on each resample. A difference is called clear when its 95\% interval excludes zero. For repair policies the same method gives an interval for the gain in accuracy.
+
+\subsection{Computation Graphs, Ranks and Ancestors}
+A computation can be drawn as a directed acyclic graph $G=(V,E)$. Each node $v\in V$ is one computed value $\mathrm{val}(v)$. An arrow $u\to v$ means that the formula of $v$ uses $u$. The parents of $v$ are
+\begin{equation}
+\mathrm{Pa}(v)=\{u:(u\to v)\in E\}.
+\end{equation}
+Nodes with no parents are inputs given in the problem. $\Gs$ is the exact graph that a solver builds for one problem, and $y$ is its answer node. The set of needed nodes is
+\begin{equation}
+\anc(y)=\{y\}\cup\{u\in V:\ u\leadsto y\},
+\end{equation}
+where $u\leadsto y$ means that there is a directed path from $u$ to $y$. Nodes outside $\anc(y)$ are not needed for the answer. In GraphWord they act as distractors. The rank of a node is the minimum number of steps, done one after another, that are required to compute its value from the given inputs. Steps that do not depend on each other may be done in the same round. A node value can be computed only after all its parents are known, so it has to wait for the parent of highest rank:
+\begin{equation}
+\mathrm{rank}(v)=\begin{cases}0,&\mathrm{Pa}(v)=\emptyset,\\ 1+\max_{u\in\mathrm{Pa}(v)}\mathrm{rank}(u),&\text{otherwise.}\end{cases}
+\end{equation}
+where the first line covers a given input and the second line says that the rank of any other node is one more than the largest rank among its parents. For example, if node $b$ is computed from a given input $a$ and node $c$ is computed from $a$ and $b$, then $\mathrm{rank}(a)=0$, $\mathrm{rank}(b)=1$ and $\mathrm{rank}(c)=1+\max(0,1)=2$. The rank of $y$ is the depth of the problem. An order of the nodes is a topological order when every node comes after all of its parents. A CoT that writes needed values in a topological order never uses a value before it has been written. The dependency divergence point of Section~\ref{sec:method} is the first place where a CoT breaks this rule.
+
+\subsection{Process Reward Models}
+An outcome reward model gives one score to a whole solution. A PRM gives a score to each step \citep{lightman2023letsverifystepstep}. For a question $q$ and steps $s_1,\dots,s_n$, a PRM returns
+\begin{equation}
+\rho_t=P_\phi\big(s_t\text{ is correct}\mid q,s_1,\dots,s_t\big),\qquad t=1,\dots,n,
+\end{equation}
+where $\phi$ are the weights of the PRM, which is itself a large model. A whole solution is often scored by its weakest step, $\min_t\rho_t$ \citep{lightman2023letsverifystepstep}. PRMs are trained on step labels from humans \citep{lightman2023letsverifystepstep}, from the share of sampled continuations that reach the right answer \citep{wang2024mathshepherd}, or from a mix of such labels filtered by a judge model \citep{zhang2025lessonsdevelopingprocessreward}. In this study a PRM is a baseline. Its risk for step $t$ is $1-\rho_t$.
+
+\subsection{Self-Consistency}
+Self-consistency samples $m$ CoTs for the same question and returns the most common final answer \citep{wang2023selfconsistencyimproveschainthought}:
+\begin{equation}
+\hat a=\arg\max_{a}\sum_{j=1}^{m}\mathbb{1}[a_j=a],
+\end{equation}
+where $a_j$ is the answer of the $j$-th sample. It needs no labels and no second model, but its cost grows linearly with $m$. All repair policies in this study take a majority vote over the same number $m$ of continuations. So the only difference between two policies is where the continuations start.

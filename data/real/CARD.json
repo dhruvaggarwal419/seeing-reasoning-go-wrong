@@ -1,0 +1,8 @@
+{
+ "gsm8k_test": 1319,
+ "gsm8k_train": 7473,
+ "svamp": 300,
+ "asdiv": 2305,
+ "math500": 500,
+ "gsm_hard": 1319
+}

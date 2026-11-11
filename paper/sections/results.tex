@@ -1,0 +1,161 @@
+\section{Results}
+\label{sec:results}
+
+This section answers the ten questions of the Introduction of the main paper in order. It starts with a short look at how reasoning fails on the exact-graph tasks, because the later questions build on it. Each part ends with a key finding. A key finding calls a result Good when the method beats its baseline and the 95\% confidence interval of the difference excludes zero, Neutral when there is no clear difference, and Bad when the method loses or fails. All tables are generated from the saved run files by one script, so no number is typed by hand. A cell marked n/a belongs to a run that was not done, for example because Qwen3-8B has no saved GSM8K hidden states. Section~\ref{sec:corrections} lists every correction that changed an earlier number, and every number below uses the corrected version.
+
+
+\subsection{How Reasoning Fails on Exact-Graph Tasks}
+A table in the Online Appendix splits the wrong answers on the exact-graph test set. With the strict statement reader of the first analysis, omissions (every written value right but a needed value never written) make up \res{anat-omit-range} of wrong answers, and wrong values \res{anat-wrong-range}. the Online Appendix shows that this split is mostly an artifact of the reader. Many CoTs write their values in a form the strict pattern does not read, and such a CoT is then counted as an omission. With a tolerant reader, wrong values and missing steps are of similar size. The earlier claim that ``omissions dominate'' is therefore withdrawn.
+\textit{Key finding:} the share of omissions and wrong values depends on how the text is read. With a tolerant reader, wrong values and missing steps are of similar size.
+
+
+\subsection{Can a Probe on Hidden States Warn Before a Wrong Step?}
+\label{sec:res-mon}
+This question is answered in three parts. The first part uses the exact-graph tasks, where every written value has a true value. The second part uses GSM8K ledgers and compares the probe with a trained process reward model. The third part tests a signal that needs no labels at all.
+
+\subsubsection{Early Warning on Exact-Graph Tasks}
+\input{tables/tab_monitor}
+Table~\ref{tab:monitor} and Figure~\ref{fig:monitor} compare the probe with confidence signals for ``a wrong value within the next three statements''. For Qwen3-4B the probe gains \res{mon-gain-Qwen3-4B} over the confidence combination (95\% CI \res{mon-gainci-Qwen3-4B}), for Qwen3-8B \res{mon-gain-Qwen3-8B} (\res{mon-gainci-Qwen3-8B}) and for Phi-3.5-mini \res{mon-gain-Phi-3.5-mini-instruct} (\res{mon-gainci-Phi-3.5-mini-instruct}). With settings chosen on training data only (Table~\ref{tab:xmon}), Yi-1.5-9B now just passes (\res{xm-synthetic-y_next-gain-Yi-1.5-9B-Chat}), Qwen2.5-7B stays neutral (\res{xm-synthetic-y_next-gain-Qwen2.5-7B-Instruct}) and Mistral-7B ties the combination (\res{xm-synthetic-y_next-gain-Mistral-7B-Instruct-v0.3}).
+
+A table in the Online Appendix turns the first probe into a warning. It warns \res{ew-recall-range} of diverging CoTs, \res{ew-lead-range} statements early, but with \res{ew-fa-range} false alarms on fully correct CoTs. The main cause is the threshold. It was set on scores of the same statements the probe was fitted on, which are over-confident. A threshold set out of fold on clean training CoTs brings the false alarms on test down to \res{xm-fa-range}. The price is recall, which falls to \res{xm-rec-range} (Table~\ref{tab:xmon}). A persistence rule that warns only after two or three risky statements in a row does not raise recall at the same false-alarm rate.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_monitor_auroc.pdf}
+\caption{Early warning on exact-graph tasks: area under the receiver operating characteristic curve (AUROC) with 95\% bootstrap confidence intervals (CIs). Filled circle: logistic probe on hidden states. Light square: confidence combination (entropy, lowest token log-probability and position). Open triangle: mean token entropy. Dashed line: chance (0.5). (a) A wrong value within the next 3 statements, new problems from the training families. (b) The same target on the circuit family, never seen in training. (c) A skipped step within the next 3 statements. (d) A wrong final answer. Test sets have 370 to 1949 statements per model for (a), (c) and (d), and 1387 to 1962 for (b). The probe layer is the best of four on the test set at a fixed $C=0.01$, so the probe values are slightly optimistic. Train-chosen probes (Table~\ref{tab:xmon}) give nearly the same values. For Qwen3-4B the probe reaches \res{mon-probe-Qwen3-4B} on (a) against \res{mon-combo-Qwen3-4B} for the combination. For Mistral-7B the combination is as good as the probe.}
+\label{fig:monitor}
+\end{figure}
+
+\subsubsection{Early Warning on GSM8K and Against a Process Reward Model}
+\input{tables/tab_xmon}
+\input{tables/tab_prm4}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_prm4.pdf}
+\caption{Against a trained process reward model, Qwen2.5-Math-PRM-7B, on the same GSM8K test lines (odd problem ids; 4,130 to 6,716 lines per model). (a) A failing line within the next 3 lines: the hidden-state probe with method and layer chosen on the training half (filled circle, 95\% CI), the confidence combination (open triangle) and the PRM step score (grey square). The PRM is close to chance (\res{prm4-step-range}). The probe reaches \res{prm4-probe-range}. (b) A wrong answer of a finished ledger: the free checker flag (model colour) and the minimum PRM step score (grey). Here the PRM is far better (\res{prm4-cot-range} against \res{prm4-chk-range}).}
+\label{fig:prm4}
+\end{figure}
+Table~\ref{tab:xmon} gives the GSM8K monitor with every setting chosen on the training half. The probe beats the confidence combination with a CI above zero in \res{xm-gsm-sig} cells (five models, two targets). The one exception is Yi-1.5-9B for a coming failing line, where the two tie (\res{xm-gsm8k-y_next-gain-Yi-1.5-9B-Chat}). The new train-chosen probes match the earlier test-chosen ones. Their difference ranges over \res{xm-selsaved-range}, and its CI includes zero in \res{xm-selsaved-incl0} of \res{xm-selsaved-n} cells.
+
+Table~\ref{tab:prm4} and Figure~\ref{fig:prm4} compare the probe with Qwen2.5-Math-PRM-7B on exactly the same test lines for the \res{prm4-n} models with a PRM run. For a failing line within the next three lines, the PRM step score reaches only \res{prm4-step-range}, close to chance. The train-chosen probe reaches \res{prm4-probe-range}, and its lower CI end is above the PRM score for every model. For judging a finished ledger the picture reverses. The lowest PRM step score separates wrong from right answers with AUROC \res{prm4-cot-range}, far above the checker flag (\res{prm4-chk-range}). One caution applies. The early-warning labels come from the checker, and the probe is trained on them while the PRM is not.
+
+\subsubsection{A Label-Free Backup Signal}
+Disagreement among short continuations reaches only \res{dis-range} AUROC (the Online Appendix) and adds nothing to the probe.
+\textit{Key finding:} Good. A probe on hidden states warns of a coming wrong step better than token confidence for most models, and better than a trained 7B process reward model on all five models with both runs. With an honest threshold the warning is rare but clean. The label-free disagreement signal adds nothing.
+
+
+\subsection{Does the Monitor Travel to New Tasks?}
+\input{tables/tab_tg}
+\input{tables/tab_gmon}
+Table~\ref{tab:tg} tests the monitor on circuit value, a family it never saw. For Qwen3-8B the monitor transfers (Transfer Gap \res{tg-Qwen3-8B}). For the other models it loses between \res{tg-Phi-3.5-mini-instruct} and \res{tg-Qwen3-4B} against an in-house probe. Per-family standardisation and a leave-one-family-out search with settings chosen on training data give no consistent gain. On GSM8K (Table~\ref{tab:gmon}) the monitor trained on synthetic tasks reaches only \res{gmon-tr-range}. Refitting it with a few labelled GSM8K problems does not help either. A probe pulled towards the synthetic weights is as good as a probe trained from scratch at every number of labels. So the synthetic direction carries almost no transferable information. A side result is useful in practice. A probe trained from scratch on 50 or 100 labelled GSM8K problems reaches \res{xm-k50-Qwen3-4B} and \res{xm-k100-Qwen3-4B} for Qwen3-4B against \res{xm-kall-Qwen3-4B} with all training problems, and \res{xm-k100-Phi-3.5-mini-instruct} against \res{xm-kall-Phi-3.5-mini-instruct} for Phi-3.5-mini. For Qwen2.5-7B the gap at 100 labels is larger (\res{xm-k100-Qwen2.5-7B-Instruct} against \res{xm-kall-Qwen2.5-7B-Instruct}).
+\textit{Key finding:} Bad for transfer. A monitor must be trained on the kind of task it watches. It needs few labels: 50 to 100 labelled problems give a probe close to its full-data AUROC for three models.
+
+
+\subsection{Is Going Back to the Warned Statement Better Than a Restart?}
+\input{tables/tab_mint3}
+A table in the Online Appendix shows the first repair study on greedy test CoTs. It has 36 to 101 CoTs per model, and almost every pair of intervals overlaps. Table~\ref{tab:mint3} gives the larger second study. In its first run, going back to the warned statement gained \res{m2-warn-Qwen3-4B} \res{m2ci-warn-Qwen3-4B} for Qwen3-4B. An analysis of the texts (the Online Appendix) found a confound. Late cuts kept a long prefix and still got the full budget of new tokens, and most Qwen3 CoTs hit the token limit. The rerun with an equal total budget removes the gain. The warned cut now gains \res{m3-warn-Qwen3-4B} \res{m3ci-warn-Qwen3-4B} for Qwen3-4B and \res{m3-warn-Qwen2.5-7B-Instruct} \res{m3ci-warn-Qwen2.5-7B-Instruct} for Qwen2.5-7B. Even the oracle cut just before the true first wrong value gains only \res{m3-val_cut-Qwen3-4B} for Qwen3-4B. For Qwen2.5-7B a full restart gains \res{m3-frac_0-Qwen2.5-7B-Instruct} \res{m3ci-frac_0-Qwen2.5-7B-Instruct}, about as much as the oracle (\res{m3-val_cut-Qwen2.5-7B-Instruct}). Figure~\ref{fig:where} shows all cut points.
+\textit{Key finding:} Bad, and a withdrawn claim. At an equal token budget, going back to the warned statement is no better than a full restart. The earlier gain came from extra tokens.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_where_back.pdf}
+\caption{Where to go back after a warning, with an equal total token budget for every policy (exact-graph tasks, training families, all test CoTs; folders \texttt{mint3\_\_*}). (a) Gain in accuracy over the original CoTs when 4 continuations are sampled from the cut point and the majority answer is taken, with 95\% bootstrap CIs over CoTs. The cut is placed 0\%, 25\%, 50\% or 75\% of the way to the warned statement $w$ (0\% is a full restart), two statements before $w$, or just after $w$. The two oracles use $G^\star$. $n=192$ CoTs for Qwen3-4B and 233 for Qwen2.5-7B. For Qwen3-4B the warned cut gains \res{m3-warn-Qwen3-4B} and the value oracle \res{m3-val_cut-Qwen3-4B}. For Qwen2.5-7B a restart gains \res{m3-frac_0-Qwen2.5-7B-Instruct}. The earlier run without an equal budget, which gave the warned cut of Qwen3-4B a gain of \res{m2-warn-Qwen3-4B}, is withdrawn. (b) Accuracy after repair against the share of the CoT kept, over all tried cuts.}
+\label{fig:where}
+\end{figure}
+
+\subsection{Is the Best Line to Go Back To Often an Earlier Line?}
+\label{sec:res-rb}
+\input{tables/tab_rb}
+\input{tables/tab_rbhint}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_rollback_h.pdf}
+\caption{Probabilistic rollback on failing GSM8K ledgers (folders \texttt{rollback\_\_*} and \texttt{rollback2\_\_*}). (a) Share of fixable failures whose best line to go back to is the failing line itself. Below the dashed line at 0.5, an earlier line is best more often than not (H1). (b) Mean fix rate of the same lines when the model goes back without a hint (light) and with a hint (solid) (H6). (c) Restart with a hint minus plain restart on held-out failures, expected one-try accuracy from all 4 samples per arm. Filled circle: 95\% CI over failures. Open square: 95\% CI over problems, which keeps the several failures of one problem together. Cross: the earlier first-sample estimate.}
+\label{fig:rbh}
+\end{figure}
+Table~\ref{tab:rb} and Figure~\ref{fig:rbh} give the rollback study for six models, with 523 to 600 failing ledgers per model and the true fix rate of every earlier line.
+
+\emph{H1 (the best line is often not the failing line): true for five of six models.} The failing line is the best line in only \res{rb-h1-Qwen3-8B} of fixable failures for Qwen3-8B, \res{rb-h1-Qwen3-4B} for Qwen3-4B and Mistral-7B, \res{rb-h1-Phi-3.5-mini-instruct} for Phi-3.5-mini and \res{rb-h1-Qwen2.5-7B-Instruct} for Qwen2.5-7B. So an earlier line is best in about half or more of the cases. Yi-1.5-9B is the exception: there the failing line is best in \res{rb-h1-Yi-1.5-9B-Chat} of cases. On average the best line sits about a quarter of the way from the start to the failing line. For most models the fix rate rises as the cut moves back from the failing line, for Qwen3-4B from \res{rb-off-f-0-Qwen3-4B} at the failing line to \res{rb-off-f-3-Qwen3-4B} three lines earlier. A rerun of Phi-3.5-mini on the second cluster gives the same picture (failing line best in \res{rb-iitr-phi-h1}).
+
+\emph{H4 (written references carry the signal): mixed.} Written ancestors of the failing line fix more often than other earlier lines for Qwen2.5-7B (\res{rb-anc-Qwen2.5-7B-Instruct} against \res{rb-oth-Qwen2.5-7B-Instruct}), Phi-3.5-mini and Yi-1.5-9B, but not for the two Qwen3 models or Mistral-7B.
+
+\emph{H6 (a hint helps): true for five of six models.} At the same line, a go-back with a hint fixes more often than without one, for example \res{rb-hint-Qwen3-8B} against \res{rb-plain-Qwen3-8B} for Qwen3-8B. Mistral-7B shows no gain (\res{rb-hint-Mistral-7B-Instruct-v0.3} against \res{rb-plain-Mistral-7B-Instruct-v0.3}).
+
+\emph{H2 (a learned order beats fixed rules): false.} With one try, the learned order is never better than a restart, and it is worse for Qwen3-4B (\res{rb-l-r-Qwen3-4B}) and Phi-3.5-mini (\res{rb-l-r-Phi-3.5-mini-instruct}). A restart is close to the oracle order for most models. H3 and H5 are therefore not supported either.
+
+\emph{Restart with a hint.} Since restarts are strong and hints help, the second round tests a restart that carries the hint (Table~\ref{tab:rbhint}). Its first estimate used only the first of four samples per arm. That estimate gave \res{rh-first-Qwen3-8B} for Qwen3-8B, \res{rh-first-Qwen2.5-7B-Instruct} for Qwen2.5-7B and \res{rh-first-Phi-3.5-mini-instruct} for Phi-3.5-mini. With all four samples the expected one-try gain is \res{rh-d-Qwen3-8B} for Qwen3-8B \res{rh-cif-Qwen3-8B} and \res{rh-d-Qwen2.5-7B-Instruct} for Qwen2.5-7B \res{rh-cif-Qwen2.5-7B-Instruct}, with intervals over failures. Phi-3.5-mini is not hurt (\res{rh-d-Phi-3.5-mini-instruct}) and Qwen3-4B shows no effect (\res{rh-d-Qwen3-4B}). So the first-sample numbers overstated both the gain and the harm. One more caution applies. The held-out failures come from few problems (for example \res{rh-nf-Qwen3-8B} failures from \res{rh-np-Qwen3-8B} problems for Qwen3-8B). When whole problems are resampled, the intervals widen to \res{rh-cip-Qwen3-8B} and \res{rh-cip-Qwen2.5-7B-Instruct} and include zero (Section~\ref{sec:mech-hint} explains why). A later run of Yi-1.5-9B gains \res{rh-d-Yi-1.5-9B-Chat}, and its interval stays above zero even over problems (\res{rh-cip-Yi-1.5-9B-Chat}). The dynamic portfolio, which picks the order of arms per failure, beats a restart by \res{rh-dyn-Qwen3-8B} for Qwen3-8B and \res{rh-dyn-Qwen2.5-7B-Instruct} for Qwen2.5-7B, but it loses for Phi-3.5-mini (\res{rh-dyn-Phi-3.5-mini-instruct}), where the arm that was best on the training half is not best on the test half. These portfolio intervals also resample failures, not problems.
+\textit{Key finding:} Good for the diagnosis and Bad for the learned order. The best line to go back to is often an earlier line than the failing line (H1, five of six models), and a hint helps a go-back (H6, five of six models). A learned order of lines does not beat a restart (H2). A restart with a hint gains about 6 to 9 points on three models, but this is significant over whole problems only for Yi-1.5-9B, so it is Neutral.
+
+
+\subsection{Can the Probability of Success, Read in Reverse Order, Choose Where to Go Back?}
+\label{sec:res-probroll}
+\input{tables/tab_probroll1}
+\input{tables/tab_probroll2}
+Table~\ref{tab:probroll1} gives Method~1 of Section~\ref{sec:m-probroll}, which estimates $p_c$ with one checked rewrite per candidate. No rule beats a restart that gets the same number of generations. The drop rule, which goes back to just before the largest fall of $p_c$ in reverse order, comes closest. Its mean difference over the six models is $-0.036$, from $-0.004$ for Qwen2.5-7B to $-0.110$ for Phi-3.5-mini. The argmax rule loses $-0.064$ on average and the first-ok rule $-0.045$. Every rule spends 5.7 to 7.1 generations per failure, against a cap of 4 for the restart, so the comparison if anything favours the probability rules. The oracle, which goes to the line with the highest true fix rate, gains $+0.058$ on average (from $+0.014$ for Phi-3.5-mini to $+0.099$ for Mistral-7B) with only 4 generations. So a good choice of line would help. The estimates are the problem. One rewrite per candidate gives a $p_c$ of either 0 or 1, and the checker signal used at test time is not the same as being right.
+
+Table~\ref{tab:probroll2} gives Method~2, which reads $p_c$ from the hidden state with no extra rewrites. The probe ranks candidates only weakly. Its rank correlation with the true fix rate on the test half is between $-0.01$ (Qwen3-4B) and $0.20$ (Yi-1.5-9B). Going to the line with the highest predicted $p_c$ loses to a restart for all five models with hidden states ($-0.047$ to $-0.186$). The drop rule loses less ($-0.013$ to $-0.096$) and its interval includes zero for Qwen2.5-7B and Mistral-7B. The oracle again gains ($+0.030$ to $+0.120$). The training set of this probe is small: 412 to 644 candidate lines from the even problem ids of the test set.
+
+\emph{Method 2 with a larger training set.} A weak probe may simply need more data. So the probe was trained again on rollback data from 3,000 GSM8K training problems, which no test problem shares, and tested on all failing ledgers of the GSM8K test problems. For Qwen3-4B this gives 5,281 training candidates, about ten times more than before, and 332 test failures. The larger training set does not help. The rank correlation of the probe with the true fix rate is 0.06 in cross-validation and 0.10 on the test failures. A restart fixes 58.4\% of the test failures. Going to the line with the highest predicted $p_c$ fixes 50.0\%, a difference of $-0.084$ (interval $-0.123$ to $-0.048$). The drop rule fixes 49.7\%, a difference of $-0.087$ (interval $-0.127$ to $-0.051$). The oracle fixes 67.5\%, a gain of $+0.090$ (interval $+0.060$ to $+0.123$). The same test for Mistral-7B gives 5,271 training candidates and 383 test failures. The probe has a rank correlation of 0.22 in cross-validation and 0.05 on the test failures. A restart fixes 33.2\% of the test failures. Going to the line with the highest predicted $p_c$ fixes 25.8\%, a difference of $-0.073$ (interval $-0.115$ to $-0.031$). The drop rule fixes 30.3\%, a difference of $-0.029$ (interval $-0.070$ to $+0.010$), which is not different from a restart. The oracle fixes 49.3\%, a gain of $+0.162$ (interval $+0.125$ to $+0.201$). So for both models the larger training set does not make the probe a better guide than a restart.
+
+\textit{Key finding:} Bad so far. The probability that the answer becomes right, read in reverse order, does not choose a better line than a plain restart, whether it is estimated with rewrites or read from the hidden state. The oracle shows a headroom of about 6 points, so better estimates of $p_c$ could still pay off. Ten times more training data for the probe does not change this for Qwen3-4B.
+
+
+\subsection{How Well Does the Free Checker Separate Right From Wrong Ledgers?}
+\input{tables/tab_gsm}
+\input{tables/tab_ds}
+Table~\ref{tab:gsm} reports GSM8K with the fixed answer parser. Writing a ledger costs accuracy for every model: for Qwen3-4B plain CoT reaches \res{gsm-plain-Qwen3-4B} and the greedy ledger \res{gsm-ledger-Qwen3-4B}. Repair from the first failing line adds a little (\res{gsm-repair-Qwen3-4B}), and a restart with the same budget is as good or better for most models. Self-consistency over five free samples is the most accurate (\res{gsm-plain_sc-Qwen3-4B} for Qwen3-4B) at about five times the tokens.
+
+The checker splits answers sharply (Figure~\ref{fig:checker}). It flags \res{gsm-flag_rate-range} of ledgers. Flagged ledgers of Qwen3-4B are right \res{gsm-acc_when_flagged-Qwen3-4B} of the time and unflagged ones \res{gsm-acc_when_not_flagged-Qwen3-4B}. The verified-correct rate rises with repair for every model, most for Phi-3.5-mini (\res{gsm-verified_correct-Phi-3.5-mini-instruct} to \res{gsm-repair_verified-Phi-3.5-mini-instruct}) and Yi-1.5-9B (\res{gsm-verified_correct-Yi-1.5-9B-Chat} to \res{gsm-repair_verified-Yi-1.5-9B-Chat}).
+
+Table~\ref{tab:ds} repeats the test on four more sets for five models. On GraphWord the plain CoT of Qwen3-4B reaches \res{ds-graphword-plain-Qwen3-4B} and its ledger \res{ds-graphword-ledger-Qwen3-4B}. The earlier claim that the ledger helps Qwen3-4B on GraphWord came from the faulty parser and is withdrawn. On every set and for every model, plain CoT is at least as accurate as the greedy ledger.
+
+The comparison with the process reward model on finished ledgers (Section~\ref{sec:res-mon}) adds one more fact. For judging a finished ledger, the lowest PRM step score is far better than the checker flag (\res{prm4-cot-range} against \res{prm4-chk-range}).
+\textit{Key finding:} Good for verification and Bad for accuracy. The free checker separates right from wrong ledgers clearly, but a trained PRM judges finished answers better. Writing a ledger costs accuracy, and repair does not beat a restart or voting.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_checker.pdf}
+\caption{What the ledger checker finds on GSM8K (500 problems per model). (a) Ledger accuracy when the checker flags a failing line (open circle) and when it does not (filled circle). The flag rate is printed at the right. For Mistral-7B, \res{gsm-acc_when_flagged-Mistral-7B-Instruct-v0.3} of flagged ledgers are right against \res{gsm-acc_when_not_flagged-Mistral-7B-Instruct-v0.3} of unflagged ones. (b) Which rule fails first in flagged ledgers. Arithmetic: the expression does not give the stated value. Grounding: a number comes from nowhere. Order: a line cites a later line. Unparsable: for example algebra with unknowns. No answer: the ledger ends without one. Shares below 0.12 are not printed. The count of flagged ledgers is at the right.}
+\label{fig:checker}
+\end{figure}
+
+\subsection{Can Ledgers Help Choose the Answer?}
+\label{sec:res-select}
+\input{tables/tab_hyb}
+\input{tables/tab_cds}
+\input{tables/tab_rev}
+\emph{Ledgers as a verifier.} Table~\ref{tab:hyb} keeps the plain answer and uses ledgers only to check it. Pooled over \res{hyb-ntest} held-out problems, the hybrid rule is equal to plain CoT (\res{hyb-vs-plain}) and far above the ledger majority vote (\res{hyb-vs-maj}). The tag is the useful part. A plain answer backed by at least one checker-passing ledger is right far more often than one without. For GSM8K this holds for 40\% to 80\% of answers, with 0.92 to 0.98 accuracy. No rule beats plain CoT on average, and train-chosen thresholds hurt in a few runs (on GSM8K the switch rule loses 0.040 for Qwen3-4B and 0.052 for Qwen2.5-7B).
+
+\emph{Step-level voting.} Table~\ref{tab:cds} compares CDS and the re-execution vote with a majority vote over the same six ledgers on \res{cds-nfiles} held-out sets. CDS is never significantly better and is much worse on GSM-Hard (\res{cds-Qwen3-4B-gsm_hard} for Qwen3-4B and \res{cds-Qwen2.5-7B-Instruct-gsm_hard} for Qwen2.5-7B), where large numbers break the search. It does find answers that no single sample reached, on a few problems per set. The re-execution vote is significant in one cell each way. It gains \res{rex-Qwen3-4B-graphword} for Qwen3-4B on GraphWord, where most errors are arithmetic slips on lines that cite earlier lines. It loses \res{rex-Qwen2.5-7B-Instruct-gsm8k} for Qwen2.5-7B on GSM8K. Plain CoT stays the most accurate method on most sets.
+
+\emph{Strict reverse search.} Table~\ref{tab:rev} shows the null control. The first, loose search accepted almost every decoy on GSM8K (\res{rev1-gsm8k-gold} of gold answers against \res{rev1-gsm8k-decoy} of decoys), so it was weak evidence. Without constants and with an exact number of operations, the strict search separates gold from decoys well on SVAMP (\res{rev-svamp-gold} against \res{rev-svamp-decoy}) and ASDiv (\res{rev-asdiv-gold} against \res{rev-asdiv-decoy}), partly on GSM8K (\res{rev-gsm8k-gold} against \res{rev-gsm8k-decoy}), weakly on GSM-Hard and not at all on GraphWord (\res{rev-graphword-gold} against \res{rev-graphword-decoy}). On SVAMP and ASDiv an answer that passes the strict test is right 89\% to 98\% of the time. A structural diagnosis by search alone fails its own control: it reports a divergence on 63\% to 79\% of correct GSM8K, GSM-Hard and GraphWord ledgers. When it may also use the lines of correct ledgers from other samples, false divergences fall to 1\% to 16\%. It then names a reason for wrong ledgers that pass the checker, most often a wrong operation, a skipped step or a ledger that stops early (details in \texttt{notes/HYBRID\_REVERSE\_RESULTS.md}).
+\textit{Key finding:} Neutral. Ledgers are worth their cost as a verifier, not as a voter. A plain answer backed by a checker-passing ledger is right 0.92 to 0.98 of the time on GSM8K. Reverse search is a useful red flag on simple sets only.
+
+
+\subsection{Does Check, Hint and Restart Beat Self-Consistency?}
+\label{sec:res-chr}
+\input{tables/tab_chr30}
+\input{tables/tab_chr}
+Table~\ref{tab:chr} tests CHR against self-consistency at counted cost. CHR is below self-consistency on all six models on GSM8K, by 0.04 to 0.10, and every interval is below zero. The texts show why. When no ledger backs the plain answer, the hinted ledger replaces it, and the ledger format is weaker than plain CoT. So the restart often turns a right plain answer into a wrong ledger answer. On GSM-Hard for Qwen2.5-7B, CHR ties self-consistency (\res{chr-d-Qwen2.5-7B-Instruct-gsm_hard}). A gate rule chosen on the even ids brings CHR to the level of self-consistency on every model (for example \res{chr-gate-Qwen3-8B-gsm8k} for Qwen3-8B), mostly by voting over the plain samples again. What CHR adds is the tag: \res{chr-share-range} of answers are backed by a checker-passing ledger, and these are right \res{chr-accv-range} of the time on GSM8K. Table~\ref{tab:chr30} extends the test to all five maths sets, 30 runs in total. CHR is significantly below self-consistency in 13 runs and ties it in the other 17. It is never significantly above it. The largest losses are on GraphWord ($-0.164$ for Mistral-7B and $-0.140$ for Qwen3-4B), where the ledger format is much weaker than plain CoT. The verified tag holds on every set: the backed answers are right 0.90 to 1.00 of the time.
+\textit{Key finding:} Bad for accuracy and Good for verification. CHR never beats self-consistency (0 better, 13 worse and 17 ties over 30 runs). Its value is a cheap and reliable verified tag.
+
+
+\subsection{Do Models Use Their Own Written Steps?}
+\input{tables/tab_psl2}
+Table~\ref{tab:psl2} and Figure~\ref{fig:psl} inject one wrong value into a computed line of a correct ledger. After the fix of the injection code, all six models follow their written steps. Later dependent lines take the implied wrong value in \res{psl2-hit-range} of cases on GSM8K and return to the original value in only \res{psl2-rev-range}. The final answer follows the corrupted value in \res{psl2-fol-range} of cases. The first version reported \res{psl1-hit-range} follow and \res{psl1-rev-range} revert. That gap came from injections that changed nothing, and the claim of large differences between models in how much they use their steps is withdrawn. Lines that do not depend on the change still move in 7\% to 32\% of cases (the leak rate), so the continuation is not a pure function of the written lines.
+\textit{Key finding:} clear. After the fix of the injection code, all six models carry a wrong written value forward in most cases. The leak rate shows that the continuation is not a pure function of the written lines.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_injection.pdf}
+\caption{Error injection into a computed line of the model's own correct ledger (fixed version, folders \texttt{mathdtmi2\_\_*}). Follow: dependent later lines take the new implied value. Revert: they keep the original value. Leak: lines that do not depend on the changed line still change. $n$ is the number of injections. (a) GSM8K: follow \res{psl2-hit-range}, revert \res{psl2-rev-range}. (b) GraphWord, for the two models with a fixed run.}
+\label{fig:psl}
+\end{figure}
+
+\subsection{Are Skipped Values Computed Silently Inside the Model?}
+Values the CoT writes can be read from the hidden state at the end of the statement (for Qwen3-4B on LIS \res{sci-lisw-Qwen3-4B} exact). Needed values the CoT never writes cannot (\res{sci-lisnw-Qwen3-4B}). So the Silent Computation Index (SCI) on LIS is \res{sci-lis-Qwen3-4B} for Qwen3-4B and \res{sci-lis-Qwen3-8B} for Qwen3-8B (Table~\ref{tab:tg}). For the other four models the value probe is weak, and their decode rate of never-written values is at the level of a constant guess (the Online Appendix). Their SCI is therefore not evidence of silent computation. the Online Appendix shows no clear lookahead beyond one step.
+\textit{Key finding:} Neutral, with one clear result. For the Qwen3 models, skipped values are not computed silently. For the other models the test cannot tell. There is no clear lookahead beyond one step.
+

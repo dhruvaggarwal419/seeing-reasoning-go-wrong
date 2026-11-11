@@ -1,0 +1,50 @@
+{
+ "y_next": {
+  "test_in": {
+   "n": 941,
+   "disagreement": 0.5089525637510283,
+   "probe": 0.600034274746367,
+   "entropy": 0.4432158852024495,
+   "probe_plus_disagreement": 0.5993327849373915
+  },
+  "test_ood_circuit": {
+   "n": 1902,
+   "disagreement": 0.5559614612605379,
+   "probe": 0.5400298216436313,
+   "entropy": 0.6479325572059413,
+   "probe_plus_disagreement": 0.5431381544990538
+  }
+ },
+ "y_next_dep": {
+  "test_in": {
+   "n": 941,
+   "disagreement": 0.5317727425946994,
+   "probe": 0.4226630640879787,
+   "entropy": 0.6822014705262714,
+   "probe_plus_disagreement": 0.5856218135086166
+  },
+  "test_ood_circuit": {
+   "n": 1902,
+   "disagreement": 0.5206005158679263,
+   "probe": 0.5436122155244895,
+   "entropy": 0.6064754250210195,
+   "probe_plus_disagreement": 0.5833967480369943
+  }
+ },
+ "y_final": {
+  "test_in": {
+   "n": 941,
+   "disagreement": 0.5373970255705306,
+   "probe": 0.5392274053930212,
+   "entropy": 0.5360149020310989,
+   "probe_plus_disagreement": 0.5551952903206526
+  },
+  "test_ood_circuit": {
+   "n": 1902,
+   "disagreement": 0.505536872447754,
+   "probe": 0.5864100408359356,
+   "entropy": 0.6508407398510689,
+   "probe_plus_disagreement": 0.6375570502041796
+  }
+ }
+}

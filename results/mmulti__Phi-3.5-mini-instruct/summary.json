@@ -1,0 +1,34 @@
+{
+ "layer": 16,
+ "lofo": {
+  "lis": {
+   "raw": 0.5823863636363638,
+   "family_centered": 0.6022727272727273,
+   "entropy": 0.34375
+  },
+  "shortest_path": {
+   "raw": 0.6074649298597194,
+   "family_centered": 0.5809412943534127,
+   "entropy": 0.4664144465401391
+  },
+  "circuit_value": {
+   "raw": 0.6526693180828519,
+   "family_centered": 0.6510436322466397,
+   "entropy": 0.6376752692542166
+  }
+ },
+ "silent_computation": {
+  "lis": {
+   "written_exact": 0.4116161616161616,
+   "never_written_exact": 0.23333333333333334,
+   "n_never_written": 60,
+   "SCI": 0.5668711656441718
+  },
+  "circuit_value": {
+   "written_exact": 0.8906727828746177,
+   "never_written_exact": 0.5868263473053892,
+   "n_never_written": 167,
+   "SCI": 0.6588573925111151
+  }
+ }
+}

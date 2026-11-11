@@ -1,0 +1,83 @@
+\section{Discussion}
+\label{sec:discussion}
+
+This section puts the results together. It states what holds and what failed, with the most likely reasons. It then lists the corrections that the audit of this study found, the practical lessons, the threats to validity and the limits.
+
+\subsection{What Holds}
+\emph{Hidden states see a coming error better than a trained PRM.} On GSM8K the train-chosen probe beats token confidence in \res{xm-gsm-sig} cells, and it beats Qwen2.5-Math-PRM-7B at predicting a failing line within the next three lines on all five models with both runs. The PRM judges steps that are already written and has no view of what comes next. The probe reads the state that will produce the next step.
+
+\emph{Errors start before they show.} For five of six models the best line to go back to is often an earlier line than the one where the checker first fails, on average about a quarter of the way into the ledger. This matches the reading that the failing line is a symptom of an earlier wrong choice. It also explains why a plain restart is so strong: it removes every possible cause at once.
+
+\emph{The checker is a strong verifier.} A plain answer backed by a checker-passing ledger is right 0.92 to 0.98 of the time on GSM8K. The hybrid keeps this tag at plain accuracy, and over 30 runs of CHR the backed answers are right 0.90 to 1.00 of the time.
+
+\emph{Models follow their written computed steps.} After the fix of the injection code, a wrong value in a computed line is carried forward by later lines in \res{psl2-hit-range} of cases for all six models.
+
+\subsection{What Failed and Why}
+\emph{Going back to the warning.} The gain of the warned cut disappeared at an equal token budget. Late cuts had simply been given more room to finish long CoTs. Even an oracle cut at the true first wrong value does not beat a restart. Together with H1, this suggests that the cause of an error is usually earlier than any single warned point, and a fresh start is the safest repair.
+
+\emph{A learned order of lines.} The learned rollback order never beat a restart. The fix rates of single lines are low (often below 0.3) and noisy with four samples, so a classifier has little signal to learn from.
+
+\emph{Test-time methods that replace plain CoT.} Ledger repair, ledger voting, CDS and CHR all lose to plain self-consistency in accuracy. The ledger format itself costs accuracy, so every method that lets a ledger answer replace a plain answer inherits this cost. CDS also breaks on large numbers (GSM-Hard), where its search space explodes.
+
+\emph{Transfer.} The monitor does not travel across task families or from synthetic tasks to real maths, and an L2 prior towards the synthetic weights does not help. The error signal is real but task-specific. A useful side result is that 50 to 100 labelled problems give a probe close to its full-data AUROC for three models.
+
+\emph{Judging finished answers.} The checker sees only arithmetic, grounding and order. It cannot see a wrong plan or a correct computation of the wrong quantity, which a trained PRM can. The structural diagnosis shows the same gap: wrong ledgers that pass the checker mostly have a wrong operation, a skipped step or stop too early.
+
+\emph{Reading the probability of success in reverse order.} Estimating $p_c$ with one checked rewrite per candidate, or reading it from the hidden state, never chose a better line than a plain restart. The oracle line gains about 6 points, so the idea has room. The estimates are too noisy: one rewrite gives a $p_c$ of 0 or 1, and the hidden-state probe ranks candidates with a rank correlation of at most 0.20 on held-out failures.
+
+\subsection{Corrections Found by the Study's Own Audit}
+\label{sec:corrections}
+\input{tables/tab_corr}
+During the runs, an analysis of the saved texts and a second look at the code found seven problems. Table~\ref{tab:corr} gives the numbers before and after the first six fixes, and the text gives them for the seventh. The audit is reported as part of the result, because it changed what the study can claim.
+\begin{enumerate}
+\item \emph{Answer parser.} The parser read only a line \texttt{Answer: N}. Qwen3-4B often ends with \texttt{\textbackslash boxed\{N\}} and Mistral-7B with a sentence. With the fix, Qwen3-4B plain accuracy on GSM8K moves from \res{rs-q34-gsm-old} to \res{rs-q34-gsm-new} and on GraphWord from \res{rs-q34-gw-old} to \res{rs-q34-gw-new}, and Mistral-7B on GSM8K from \res{rs-mis-gsm-old} to \res{rs-mis-gsm-new}. \emph{Withdrawn:} ``the ledger helps Qwen3-4B on GraphWord''.
+\item \emph{Error injection.} The first code also changed lines that only restate a given number, where the change does nothing, and it could not read Yi-1.5-9B's \texttt{[2 ]}. The large ``silent correction'' rates came from these no-op injections. With the fix every model follows its computed steps (follow \res{psl2-hit-range}, revert \res{psl2-rev-range}, all six models). \emph{Withdrawn:} ``models differ strongly in how much they use their written steps''.
+\item \emph{Token budget of the cut-point study.} Late cuts had more tokens in total than a restart. At an equal budget the warned cut of Qwen3-4B gains \res{m3-warn-Qwen3-4B} instead of \res{m2-warn-Qwen3-4B}, and the one of Qwen2.5-7B \res{m3-warn-Qwen2.5-7B-Instruct}. Restart is best. \emph{Withdrawn:} ``going back to the warned statement gains 0.21''.
+\item \emph{Failure anatomy.} The strict statement reader counted many CoTs with unparsable statements as omissions. \emph{Withdrawn:} ``omissions dominate''. The Silent Computation Index of the four non-Qwen3 models is at the level of a constant guess and is not evidence of silent computation.
+\item \emph{Estimate of the hinted restart.} The first estimate used one sample per arm. With all four samples, the gain is \res{rh-d-Qwen3-8B} for Qwen3-8B (not \res{rh-first-Qwen3-8B}) and \res{rh-d-Qwen2.5-7B-Instruct} for Qwen2.5-7B, and Phi-3.5-mini is not hurt (\res{rh-d-Phi-3.5-mini-instruct}). Several failures come from one problem. With intervals over problems, all four effects include zero. Lookahead beyond one step is also not supported.
+\item \emph{Ledger lines with a space in the line number.} On 11 October 2026 the checker was found to skip lines written as \texttt{[1 ]} instead of \texttt{[1]}, and a ledger with no parsed line passed without any check. The checker now reads such lines and fails a ledger with no checkable line. Over 88,800 saved base-model ledgers of 32 runs, the verdict changes for 331 (0.37\%). Most changes are in Qwen2.5-7B (about 2\% of its ledgers) and in Mistral-7B on GraphWord. The numbers that the analysis scripts recompute from saved texts use the fixed checker: the mechanism and analysis sections and the hybrid replay of Table~\ref{tab:hyb}. For example, the GSM8K verified-correct rate of Qwen2.5-7B moves from 0.650 to 0.640, and the pooled hybrid result does not change ($-0.1$ points against plain CoT and $+10.4$ against the ledger majority). Numbers that the runs stored themselves were computed with the old checker: the flag and verified-correct columns of the ledger tables, which problems CHR sent to a hinted restart, and which rewrites counted as passing in the rollback runs. Redoing them needs new generations. Given the 0.37\% rate, these are expected to change little, but they were not re-scored.
+\item \emph{Layer selection.} The first GSM8K probes and bootstrap intervals used the best of four layers on the test half. The final probes are chosen on the training half only. They differ from the old ones by \res{xm-selsaved-range}, and all claims use the train-chosen version.
+\end{enumerate}
+The scoring of plain self-consistency, repair and restart on GSM8K could not be redone with the fixed parser, because their texts were not saved. These columns may be slightly low for Qwen3-4B and Mistral-7B. A separate script recomputes every maths summary from its raw items. All 31 runs with raw items match, apart from two token means of one run and the two old checker versions that are kept on purpose.
+
+\subsection{Implications}
+\begin{enumerate}
+\item Answer with plain CoT and use ledgers as a verifier. Report the verified tag next to the answer.
+\item When a ledger fails, restart rather than repair. A hint that names the failing line may help, but its effect is small and model-dependent.
+\item A hidden-state probe is a cheap early warning, but it must be trained for each task and its threshold must be set out of fold.
+\item Report the verified-correct rate next to accuracy whenever steps can be checked.
+\end{enumerate}
+
+\subsection{Threats to Validity}
+\emph{Labels from the checker.} On public maths sets the step labels come from the checker, not from humans. The checker can flag acceptable lines (for example a unit constant that is not in its list) and miss real errors (a correct computation of the wrong quantity). No human check of a random sample of flagged and unflagged ledgers was made, so the exact error rate of the checker is not known.
+
+\emph{Single seed.} Each experiment is run once with fixed seeds. Bootstrap intervals cover the variation over test problems but not over sampling seeds.
+
+\emph{Clustered items.} The rollback and cut-point studies have several items per problem. Their item-level intervals are too narrow. For the hinted restart, intervals over problems include zero.
+
+\emph{Many comparisons.} The study reports many cells. No correction for multiple comparisons is applied, so single significant cells (such as the re-execution vote on one set, or Qwen3-8B on GSM-Hard) should be read as indications.
+
+\emph{Layer choice and small samples.} Some older tables use the best of four layers on the test set. Some sets are small (the first repair study, the clean CoTs of Mistral-7B). These cells are reported but should be read with care.
+
+\emph{Hardware and software.} Runs used two kinds of GPU and two libraries (vLLM for generation, Transformers for hidden states). Batched generation is not fully deterministic, so an exact rerun can give slightly different texts.
+
+\emph{Construct validity of GraphWord.} GraphWord states its rules in computation order, which may make it easier than real word problems.
+
+\subsection{Limitations}
+\begin{itemize}
+\item Six models from five families are tested, all between about 4 and 9 billion parameters. Larger models, gated models and reasoning models with long hidden thinking are not covered.
+\item The equal-budget cut-point rerun covers two models. The hidden-state estimate of $p_c$ covers five models, and its test with a larger training set covers Qwen3-4B and Mistral-7B.
+\item The PRM baseline covers all six models, but Qwen3-8B has no GSM8K hidden states, so the probe comparison covers five. The per-line PRM file of Qwen2.5-7B was not saved, so the analysis by distance to the error covers five models.
+\item The monitor must be trained for each task family.
+\item MATH-500 is not used, because the checker handles only numeric answers.
+\end{itemize}
+
+\subsection{Ethics and Broader Impact}
+The study uses only public models and public or synthetic data. No personal data are collected and no human labels are needed. The main positive use is safer use of LLMs where a wrong step matters, such as education or data analysis, through checkable reasoning and cheap verification. Two risks should be stated. First, a checker can give false confidence. A ledger that passes the checker can still be wrong in its plan. Second, the error-injection method shows how a model reacts to a wrong value in its own context, and the same idea could steer a model towards a wrong answer. The injection here is a small, documented change used only for measurement. All code, data and per-model results will be released so that the findings can be checked.
+
+\subsection{Future Work}
+\begin{itemize}
+\item \emph{Better estimates of where to go back.} The oracle shows that choosing the right line gains about 6 points. More rewrites per candidate, or a hidden-state probe trained on far more failures, may make the reverse-order rule pay off.
+\item \emph{A checker that sees plans.} Add the structural diagnosis of the reverse search, or a small PRM, to catch wrong operations and skipped steps that the checker passes.
+\item \emph{Hints with more problems.} Measure the hinted restart again on more problems, so that intervals over whole problems become narrow enough to decide.
+\end{itemize}

@@ -1,0 +1,151 @@
+\documentclass[twoside,11pt]{article}
+% JMLR submission, version 2 (story-format main paper, long material moved to the online appendix).
+% Style file: https://github.com/JmlrOrg/jmlr-style-file
+\usepackage{jmlr2e}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{adjustbox}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{lastpage}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\emergencystretch}{3em}
+\newcommand{\Gs}{G^{\star}}
+\newcommand{\anc}{\mathrm{Anc}^{\star}}
+% \res{key} prints a number from results_macros.tex or why_macros.tex (written by the analysis scripts)
+\makeatletter
+\newcommand{\res}[1]{\ifcsname res@#1\endcsname\csname res@#1\endcsname\else n/a\fi}
+\makeatother
+\input{results_macros}
+\input{why_macros}
+% a short list that follows an equation and says what every symbol means
+\newenvironment{wherelist}{\par\noindent where\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}}{\end{itemize}}
+% verdict words used in the summary table and in the key findings
+\newcommand{\yes}{\textbf{Supported}}
+\newcommand{\no}{\textbf{Not supported}}
+\newcommand{\mixed}{\textbf{Mixed}}
+
+\jmlrheading{}{2026}{1-\pageref{LastPage}}{11/26}{}{}{Dhruv Aggarwal and Manoj Kumar}
+\ShortHeadings{Seeing Reasoning Go Wrong}{Aggarwal and Kumar}
+\firstpageno{1}
+
+\begin{document}
+
+\title{Seeing Reasoning Go Wrong: Early Warning, Rollback and Free Step Checks for Chain-of-Thought Reasoning}
+
+\author{\name Dhruv Aggarwal \email dhruv\_a2@cs.iitr.ac.in \\
+       \addr Department of Computer Science and Engineering\\
+       Indian Institute of Technology Roorkee\\
+       Roorkee 247667, India
+       \AND
+       \name Manoj Kumar \email manoj.kumar@mfs.iitr.ac.in \\
+       \addr Mehta Family School of Data Science and Artificial Intelligence\\
+       Indian Institute of Technology Roorkee\\
+       Roorkee 247667, India}
+
+\makeatletter\def\@starteditor{}\makeatother
+\editor{}
+
+\maketitle
+
+\begin{abstract}
+One wrong step in a model's step-by-step reasoning can ruin the answer. Can such a failure be seen early, repaired and checked without human labels? This paper builds a setting in which every label comes from a program: an exact solver on synthetic problems, and a small checking program on real maths problems written as numbered ledgers. On six open models, a probe on the hidden states predicts a failing line before it is written, with an area under the curve of \res{prm4-probe-range}, against \res{prm4-step-range} for a trained 7B process reward model. For every failing ledger the model writes again from each earlier line, which gives the first exhaustive ground truth for repair. The best line to go back to is often an earlier one. The checker gives a verified tag whose answers are right 0.90 to 1.00 of the time, but no repair or selection method beats plain self-consistency. An audit found and corrected seven measurement problems. To the best of our knowledge this is the first study of its kind, and it opens a new direction of research: judging reasoning failures and their repair against exact ground truth that needs no human.
+\end{abstract}
+
+\begin{keywords}
+chain of thought, early warning, hidden-state probes, process reward models, self-correction
+\end{keywords}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Large language models (LLMs) often solve a problem by writing a chain of thought (CoT), a list of steps that ends with an answer \citep{wei2023chainofthoughtpromptingelicitsreasoning,kojima2022zeroshot}. The steps help accuracy on maths and logic, and they give a person something to read and check. But one wrong value or one skipped step in the middle can spoil the answer. Take this problem: \emph{``Tom buys 4 boxes of 12 pens and gives away 9. How many pens are left?''} A model that writes $4\times 12=48$ and then $48-9=39$ is right. A model that writes $4\times 12=48$ and then $39/4=9$ has gone wrong at line 3, and the answer is lost.
+
+Three practical questions follow. \emph{Can the failure be seen while the model is still writing?} \emph{Once a step fails, where should the model go back to?} And \emph{can the answer be trusted without a person reading it?}
+
+Three families of tools touch these questions today. Some work on whole answers. Self-consistency samples many CoTs and takes the most common answer \citep{wang2023selfconsistencyimproveschainthought}. It is strong but costly, and it does not say where the reasoning failed. Others score single steps. A process reward model (PRM) is a second large model trained on step labels \citep{lightman2023letsverifystepstep,wang2024mathshepherd,zhang2025lessonsdevelopingprocessreward}. A third family reads the hidden states of the model itself \citep{azaria2023internalstatellmknows,marks2024geometry,kadavath2022languagemodelsmostlyknow,zhang2025reasoning}. Repair has a matching gap. Models rarely fix their own mistakes without outside feedback \citep{huang2024largelanguagemodelsselfcorrect}. Going back to the first mistake works well, but only when the place of the mistake is given \citep{tyen2024llms}.
+
+All of these studies share one weakness. They need human step labels, a second model as judge, or a given error position, so none of them can say for every failure which repair \emph{would have worked}. That is why this paper starts with the labels. Every label here comes from a program. On synthetic problems an exact solver writes the full computation graph $\Gs$ of the solution, so every value the model writes can be checked. On real maths problems the model writes a numbered ledger with one computation per line, and a small checking program tests every line. No human and no second model is needed.
+
+Figure~\ref{fig:overview} shows the study as four steps. \textbf{Panel A} builds the exact labels. Because the labels are exact, \textbf{panel B} asks whether a probe on the hidden states can see a wrong step before it is written. When a failure is seen, \textbf{panel C} asks where to go back to, and it answers by making the model write again from every earlier line of every failing ledger. \textbf{Panel D} asks whether the answer can finally be trusted, and which method can choose a better answer. The orange boxes mark a fifth outcome: an audit of the study itself that corrected seven measurement problems.
+
+\begin{sidewaysfigure}[p]
+\centering
+\includegraphics[width=\textheight]{figures/fig_overview_jmlr.pdf}
+\caption{The whole study at a glance, read from panel A to panel D. (A) Exact labels come from a program, either an exact solver on synthetic problems or a free checker on numbered ledgers of real maths problems. No human and no second model is needed. (B) A linear probe on the hidden states warns of a coming wrong step and beats a trained 7B reward model. (C) The model writes again from every earlier line of every failing ledger, which gives the true fix rate of each line. The best line is often an earlier one. (D) The checker adds a verified tag to a plain answer. No repair or selection method beats plain self-consistency in accuracy. Orange boxes show the audit of the study itself. All numbers are from Section~\ref{sec:results}.}
+\label{fig:overview}
+\end{sidewaysfigure}
+
+\subsection{What Is New}
+To the best of our knowledge, no earlier work has (i) compared a probe on the hidden states with a trained PRM at predicting a failing line \emph{before} it is written, on the same lines and with every setting chosen on training data only; (ii) measured, for every failing ledger of several models, the true fix rate of going back to each earlier line; or (iii) tested a reverse-order probability rollback against exact ground truth. The study also audits its own pipeline and reports every correction. These pieces make a new kind of study: repair and warning are judged against exhaustive ground truth that needs no human. We believe this opens a new direction of research, because every later method for early warning, rollback or step checking can now be tested on the same ground truth. Where a method wins, the paper shows the win with a confidence interval. Where no method wins, the paper says so, because a clear negative result saves others from repeating the work.
+
+\subsection{Contributions}
+\begin{enumerate}
+\item \textbf{A setting with exact, human-free labels} for chain-of-thought failures, with a benchmark of \res{bench-total} exact-graph problems (\res{bench-unique} unique prompts) and GraphWord, a set of \res{gw-total} word problems built from exact graphs (Section~\ref{sec:setting}).
+\item \textbf{An early-warning monitor with fair baselines.} A hidden-state probe is compared with confidence signals and with Qwen2.5-Math-PRM-7B on the same lines (Section~\ref{sec:res-warn}).
+\item \textbf{Exhaustive ground truth for repair.} For every failing ledger of six models the model writes again from every earlier line. This gives the true fix rate of each line and allows a fair replay of any policy (Section~\ref{sec:res-best}).
+\item \textbf{Four test-time methods built on the checker,} tested against self-consistency at a counted cost, and two mechanism checks: error injection and a look inside the model (Sections~\ref{sec:res-trust} and~\ref{sec:res-inside}).
+\item \textbf{An audit of the study itself,} with seven corrections and four withdrawn claims (Section~\ref{sec:corrections}).
+\end{enumerate}
+
+\subsection{Summary of Findings}
+Table~\ref{tab:summary} lists the ten questions of the study with their answers. A question is marked \yes{} when the method beats its baseline and the 95\% confidence interval (CI) of the difference lies above zero, \no{} when it loses or fails, and \mixed{} when the answer depends on the model or the data. The findings are mixed on purpose, and all of them are reported.
+
+\begin{table}[t]
+\caption{The ten questions of the study and their answers. Numbers are from Section~\ref{sec:results}.}
+\label{tab:summary}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{0.035\linewidth}|p{0.27\linewidth}|p{0.43\linewidth}|p{0.15\linewidth}|}
+\hline
+ & Question & Answer in one line & Verdict \\
+\hline
+1 & Can a probe warn before a wrong step? & Yes. AUROC \res{prm4-probe-range} against \res{prm4-step-range} for a 7B PRM, on five models. & \yes \\
+\hline
+2 & Does the monitor travel to new tasks? & No. It needs 50 to 100 labelled problems of the new task. & \no \\
+\hline
+3 & Is going back to the warned line better than a restart? & No. The earlier gain came from extra tokens. & \no \\
+\hline
+4 & Is the best line to go back to an earlier one? & Yes for five of six models. A hint helps the go-back for five of six. A learned order does not beat a restart. & \mixed \\
+\hline
+5 & Can reverse-order probabilities choose the line? & No. It loses to a restart. An oracle line gains about 6 points. & \no \\
+\hline
+6 & Does the free checker separate right from wrong ledgers? & Yes. Backed answers are right 0.90 to 1.00 of the time. A trained PRM judges finished answers better. & \yes \\
+\hline
+7 & Can ledgers help choose the answer? & As a verifier tag yes. As a voter no. & \mixed \\
+\hline
+8 & Does check, hint and restart beat self-consistency? & No (13 worse, 17 ties in 30 runs). & \no \\
+\hline
+9 & Do models follow their written steps? & Yes. Follow rate \res{psl2-hit-range} after the fix of the injection code. & \yes \\
+\hline
+10 & Are skipped values computed silently? & Not for the Qwen3 models. For the others the test cannot tell. & \mixed \\
+\hline
+\end{tabular}
+\end{table}
+
+The rest of the paper follows the four panels. Section~\ref{sec:related} reviews related work. Section~\ref{sec:setting} builds the labels (panel A). Section~\ref{sec:method} defines the methods. Section~\ref{sec:results} answers the ten questions in the order of panels B to D. Section~\ref{sec:discussion} explains why the results differ, reports the audit and states the limits. Section~\ref{sec:conclusion} concludes. Material that a reader needs only to repeat or extend the work is in the Online Appendix.
+
+\input{sections/m_related}
+\input{sections/m_setting}
+\input{sections/m_method}
+\input{sections/m_results}
+\input{sections/m_discussion}
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+This study watched six open models reason on synthetic problems with exact computation graphs and on real maths problems written as checked ledgers. A probe on the hidden states sees a coming wrong step better than token confidence and far better than a trained process reward model, but it must be trained for each kind of task. When a step fails, the cause is often earlier than the step where the error shows, and a plain restart is the strongest repair. A learned order of lines, the warned statement and the probability of success read in reverse order all fail to beat it, although an oracle choice of line shows a few points of headroom. No method that lets a ledger answer replace a free answer beats self-consistency. What the free checker does give is a cheap and reliable verified tag. Seven measurement problems found by the study's own audit show how much a careful look at one's own pipeline can change the claims. The exact-label setting is released so that others can test their own warning, repair and checking methods on the same ground truth.
+
+\vskip 0.1in
+\noindent\textbf{Code and data availability.} The problem generators, the benchmark, GraphWord, the ledger checker, the analysis scripts and the saved run summaries are at \url{https://github.com/dhruvaggarwal419/seeing-reasoning-go-wrong}.
+
+\acks{This research used the NVIDIA DGX B200 system provided by the NVIDIA Centre for AI and HPC, Graphic Era (Deemed to be) University. The authors received no other funding for this work and declare no competing interests.}
+
+\vskip 0.2in
+\bibliography{refs}
+
+\end{document}

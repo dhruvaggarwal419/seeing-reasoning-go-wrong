@@ -1,0 +1,137 @@
+\section{Visual Summary of the Results}
+\label{sec:figures}
+
+This section shows the main results as figures. Each figure is drawn from the same saved run files as the tables, by the script \texttt{make\_figures.py}, so the two always agree. Every model keeps one colour in every figure: Qwen3-4B blue, Qwen3-8B orange, Qwen2.5-7B aqua, Phi-3.5-mini yellow, Yi-1.5-9B pink and Mistral-7B green. A model or a panel is left out when no run exists for it, and the caption says so. All figures use the corrected runs of Section~\ref{sec:corrections}.
+
+
+
+\emph{Does the monitor see errors coming?} Figure~\ref{fig:monitor} compares the hidden-state probe with two signals that need no hidden state. On problems from the seen families the probe is above the confidence combination for five of six models. The gap is largest for the final answer of the two Qwen3 models. On the unseen circuit family the intervals are wide and the probe is not reliably better. Figure~\ref{fig:sweep} shows that the choice of layer and of the penalty matters little on seen families but a lot on the unseen family.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_monitor_auroc.pdf}
+\caption{Early warning on exact-graph tasks: area under the receiver operating characteristic curve (AUROC) with 95\% bootstrap confidence intervals (CIs). Filled circle: logistic probe on hidden states. Light square: confidence combination (entropy, lowest token log-probability and position). Open triangle: mean token entropy. Dashed line: chance (0.5). (a) A wrong value within the next 3 statements, new problems from the training families. (b) The same target on the circuit family, never seen in training. (c) A skipped step within the next 3 statements. (d) A wrong final answer. Test sets have 370 to 1949 statements per model for (a), (c) and (d), and 1387 to 1962 for (b). The probe layer is the best of four on the test set at a fixed $C=0.01$, so the probe values are slightly optimistic. Train-chosen probes (Table~\ref{tab:xmon}) give nearly the same values. For Qwen3-4B the probe reaches \res{mon-probe-Qwen3-4B} on (a) against \res{mon-combo-Qwen3-4B} for the combination. For Mistral-7B the combination is as good as the probe.}
+\label{fig:monitor}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_layer_sweep.pdf}
+\caption{Sensitivity of the probe AUROC to the layer and to the strength of the L2 penalty. (a) to (c): the four layers read (one quarter, one half and three quarters of the depth, and the last layer) at $C=0.01$. (d): the inverse penalty $C$ at the fixed layer of Figure~\ref{fig:monitor}a. Dashed line: chance. On seen families the curves are nearly flat, so the result does not hinge on one layer. On the unseen circuit family (b) the AUROC jumps between layers, for Qwen3-4B from below 0.4 to 0.55, so transfer is fragile.}
+\label{fig:sweep}
+\end{figure}
+
+Figure~\ref{fig:ew} turns the probe into a warning rule. On seen families most diverging CoTs get a warning two to three statements before the first wrong value. The price is a high false alarm rate for several models.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_early_warning.pdf}
+\caption{Early warning as a decision rule. (a) and (b): recall of diverging CoTs (warned before the first wrong value) against the share of fully correct CoTs that also get a warning. The three points per model are thresholds at 5\%, 10\% and 20\% false positives on training statements. Points above the dashed diagonal are better than a random warning. (c): mean number of statements between the warning and the first wrong value at the 10\% threshold. On seen families recall is \res{ew-recall-range} with a lead of \res{ew-lead-range} statements, but the false alarm rate is \res{ew-fa-range}, because these thresholds were set on over-confident training scores. A threshold set out of fold gives \res{xm-fa-range} false alarms at lower recall (Table~\ref{tab:xmon}). Some clean sets are tiny (7 clean CoTs for Mistral-7B, 23 for Phi-3.5-mini), so their false alarm rates are rough. On the circuit family recall is low for Qwen3-4B and Qwen2.5-7B, and the high recall of Yi-1.5-9B and Mistral-7B comes with false alarms on almost every clean CoT.}
+\label{fig:ew}
+\end{figure}
+
+\emph{Where should the model go back to?} Figure~\ref{fig:where} gives the equal-budget rerun of the cut-point study. No cut point beats a full restart clearly, and the warned cut is among the weakest for both models. The first, smaller repair study in Figure~\ref{fig:repair} shows how noisy these comparisons are at small $n$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_where_back.pdf}
+\caption{Where to go back after a warning, with an equal total token budget for every policy (exact-graph tasks, training families, all test CoTs; folders \texttt{mint3\_\_*}). (a) Gain in accuracy over the original CoTs when 4 continuations are sampled from the cut point and the majority answer is taken, with 95\% bootstrap CIs over CoTs. The cut is placed 0\%, 25\%, 50\% or 75\% of the way to the warned statement $w$ (0\% is a full restart), two statements before $w$, or just after $w$. The two oracles use $G^\star$. $n=192$ CoTs for Qwen3-4B and 233 for Qwen2.5-7B. For Qwen3-4B the warned cut gains \res{m3-warn-Qwen3-4B} and the value oracle \res{m3-val_cut-Qwen3-4B}. For Qwen2.5-7B a restart gains \res{m3-frac_0-Qwen2.5-7B-Instruct}. The earlier run without an equal budget, which gave the warned cut of Qwen3-4B a gain of \res{m2-warn-Qwen3-4B}, is withdrawn. (b) Accuracy after repair against the share of the CoT kept, over all tried cuts.}
+\label{fig:where}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_repair_first.pdf}
+\caption{First repair study: accuracy against mean extra tokens per CoT on greedy test CoTs of the training families, with 95\% Wilson intervals. Every policy uses 4 extra samples and a majority vote. Dashed line: accuracy of the original CoTs. Warned resample and warned verify go back to the warned statement. Random cut and oracle cut go back to a random statement and to just before the first wrong value. The panel titles give the number of CoTs and of warned CoTs. With 36 to 101 CoTs per model the intervals overlap for almost every pair. Warned resample is at or above the original accuracy for all six models, and it is best or tied for best for Qwen3-8B, Phi-3.5-mini and Mistral-7B. For Qwen3-4B a random cut does best, for Qwen2.5-7B a restart ties with the oracle cut, and for Yi-1.5-9B a restart does best.}
+\label{fig:repair}
+\end{figure}
+
+\emph{Real maths with ledgers.} Figure~\ref{fig:gsm} places every GSM8K method on one cost axis. The ledger format costs accuracy against plain CoT for every model, and self-consistency on plain CoT is the most accurate method at about five times the tokens. Ledger repair and restart recover part of the gap at a small cost. Figure~\ref{fig:ds} repeats this across five maths sets. Plain, ledger and ledger self-consistency use the fixed answer parser in both figures.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_gsm_tokens.pdf}
+\caption{GSM8K (Grade School Math 8K), 500 test problems per model: accuracy against mean generated tokens per problem (log scale), with 95\% Wilson intervals. Plain: free CoT, greedy. Plain SC (5): self-consistency vote over 5 plain samples. Ledger: numbered computation lines, greedy. Ledger SC (5): vote over 5 ledgers. Ledger + repair: go back to the first failing line and sample 4 continuations. Ledger + restart: 4 new ledgers. Plain CoT beats the greedy ledger for every model (for example \res{gsm-plain-Qwen3-4B} against \res{gsm-ledger-Qwen3-4B} for Qwen3-4B). Repair lifts the ledger by 0.00 to 0.05 at 1.6 to 3.0 times its tokens. It never reaches plain self-consistency. Plain self-consistency, repair and restart keep the first answer parser, because their texts were not saved.}
+\label{fig:gsm}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_datasets_grid.pdf}
+\caption{Accuracy on five maths sets: GSM8K, SVAMP, ASDiv, GSM-Hard and GraphWord (the new set of this study). (a) Plain CoT. (b) Greedy ledger. (c) Ledger with repair at the first failing line. (d) Verified-correct rate (VCR): right answer and every ledger line passes the checker. Up to 500 problems per cell (300 for SVAMP). ``n/a'': run not done. The VCR is always below ledger accuracy, so some right answers rest on lines that fail the checker. With the fixed answer parser the ledger lowers GraphWord accuracy for every model, for example for Qwen3-4B (\res{ds-graphword-plain-Qwen3-4B} plain, \res{ds-graphword-ledger-Qwen3-4B} ledger) and Qwen2.5-7B (\res{ds-graphword-plain-Qwen2.5-7B-Instruct} plain, \res{ds-graphword-ledger-Qwen2.5-7B-Instruct} ledger).}
+\label{fig:ds}
+\end{figure}
+
+Figure~\ref{fig:checker} checks that the free checker carries real signal. A flagged ledger is right far less often than an unflagged one for every model. Arithmetic is the most common first failure for every model. Qwen2.5-7B also often cites lines out of order.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_checker.pdf}
+\caption{What the ledger checker finds on GSM8K (500 problems per model). (a) Ledger accuracy when the checker flags a failing line (open circle) and when it does not (filled circle). The flag rate is printed at the right. For Mistral-7B, \res{gsm-acc_when_flagged-Mistral-7B-Instruct-v0.3} of flagged ledgers are right against \res{gsm-acc_when_not_flagged-Mistral-7B-Instruct-v0.3} of unflagged ones. (b) Which rule fails first in flagged ledgers. Arithmetic: the expression does not give the stated value. Grounding: a number comes from nowhere. Order: a line cites a later line. Unparsable: for example algebra with unknowns. No answer: the ledger ends without one. Shares below 0.12 are not printed. The count of flagged ledgers is at the right.}
+\label{fig:checker}
+\end{figure}
+
+\emph{Do models use the steps they write?} Figure~\ref{fig:psl} changes one computed value in a ledger that passed every check and lets the model continue. With the fixed injection code, most later dependent lines follow the change for every model.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_injection.pdf}
+\caption{Error injection into a computed line of the model's own correct ledger (fixed version, folders \texttt{mathdtmi2\_\_*}). Follow: dependent later lines take the new implied value. Revert: they keep the original value. Leak: lines that do not depend on the changed line still change. $n$ is the number of injections. (a) GSM8K: follow \res{psl2-hit-range}, revert \res{psl2-rev-range}. (b) GraphWord, for the two models with a fixed run.}
+\label{fig:psl}
+\end{figure}
+
+Figure~\ref{fig:anatomy} shows the anatomy of wrong answers with the strict statement reader. Section~\ref{sec:why-anatomy} shows that the large omission share is mostly an artifact of this reader.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_anatomy.pdf}
+\caption{Anatomy of wrong final answers on exact-graph tasks (900 CoTs per model). Omission: every written value is right, but a needed value is never written. Wrong value: some written value is wrong. Unfaithful final: all needed values are right, but the answer is wrong. The number of wrong answers is at the right. Omission is \res{anat-omit-range} of wrong answers with the strict reader, but most of these CoTs simply have no statement that the reader can parse (Section~\ref{sec:why-anatomy}). Unfaithful final steps are rare (at most 0.04).}
+\label{fig:anatomy}
+\end{figure}
+
+\emph{What is inside the model?} Figure~\ref{fig:silent} asks whether skipped values are computed silently and whether the model plans ahead. The answers are mostly no.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_silent.pdf}
+\caption{Silent computation and lookahead, probes at the monitor layer. (a) and (b): exact-decode rate of a needed value from the hidden state, for values the model writes (filled) and needed values it never writes (open). On LIS the two Qwen3 models hold almost none of their skipped values (0.04 and 0.02, with 110 and 127 never-written values), so these values are simply not computed. On circuit value 0.52 to 0.68 of the skipped bits are decodable, but only 25 to 167 values are never written and 0.5 is chance, so these rates say little. For the four non-Qwen3 models the LIS rates are at the level of a constant guess. (c) and (d): decode rate of the value written $k$ statements later, minus a baseline that predicts it from the current value only. All gains lie within $\pm0.09$ and change sign with $k$, so there is no clear sign of planning ahead.}
+\label{fig:silent}
+\end{figure}
+
+Figure~\ref{fig:transfer} collects every transfer test in one view. The monitor works where it is trained, but it does not travel to a new task family or to real maths.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_transfer.pdf}
+\caption{Transfer of the early-warning monitor (AUROC for a wrong value or failing line within the next 3 steps). Left group: the monitor trained on LIS and shortest path, tested on new problems of the same families. Middle group: the circuit family, with the raw monitor, with features centred per family, with leave-one-family-out training, and with a probe trained on circuit itself (in-house). Right group: GSM8K ledger lines, with the synthetic monitor after re-standardising its inputs, the confidence combination, and a probe trained on GSM8K (best of four layers on the test half, slightly optimistic). Dashed line: chance. Transfer to GSM8K stays at \res{gmon-tr-range}, near chance and below the free confidence combination for five of six models. A probe trained on GSM8K reaches \res{gmon-probe-range}.}
+\label{fig:transfer}
+\end{figure}
+
+Figure~\ref{fig:prm4} in Section~\ref{sec:res-mon} compares the free signals of this study with a trained process reward model (PRM).
+
+
+
+Finally, Figure~\ref{fig:graphword} uses the controlled design of GraphWord to see what makes a problem hard.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_graphword.pdf}
+\caption{GraphWord accuracy by problem design, 500 test problems per model for five models, with 95\% Wilson intervals (124 to 176 problems per point). Solid line and filled marker: greedy ledger. Dashed line and open marker: plain CoT. Needed operations: the number of steps on the path to the answer. Look-back window: how far back a step may reach for its inputs (``any'' means no limit). Distractor facts: facts not needed for the answer. Both answers are re-scored with the fixed answer parser. Ledger accuracy falls with more operations and with a wider window for most models, while plain CoT stays close to 1 for every model except Mistral-7B. So on GraphWord the ledger format itself causes most errors.}
+\label{fig:graphword}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_rollback.pdf}
+\caption{Probabilistic rollback on a failing ledger. Left: the checker fails at line $f=4$. Each candidate line $c$ from 0 (restart) to $f$ gets a learned probability that going back there gives a ledger that passes and is correct. The bar lengths and the example ledger are for illustration only. Right: the loop. Candidates are tried from the most probable down. The model keeps the lines before $c$ and writes again from $c$. The first ledger that passes the checker is accepted, and the loop stops after a budget of $B$ tries.}
+\label{fig:rollback}
+\end{figure}
+
+Figure~\ref{fig:rollback} shows the rollback loop of Section~\ref{sec:method}. Its results are in Figure~\ref{fig:rbh} (Section~\ref{sec:res-rb}).
+
+
+
+
+
+% flush all figure floats of this section before the next section
+\clearpage

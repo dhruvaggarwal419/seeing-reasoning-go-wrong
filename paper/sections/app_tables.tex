@@ -1,0 +1,23 @@
+\section{Complete Results}
+\label{app:tables}
+
+This appendix prints every number stored in the result files of the study, model by model. The main text shows only selected columns. The tables are written by the script \texttt{paper/appendix\_tables.py}, which reads each \texttt{summary.json} file under \texttt{dgx\_runs/runs} and the per-model block of \texttt{\_explain/explain.json}. No number is typed by hand. A cell marked \emph{n/a} belongs to a model that could not be run (Llama-3.1-8B needs gated access) or to a target with only one class in a test set, where no area under the curve exists.
+
+Unless a table says otherwise, accuracies, rates and areas under the receiver operating characteristic curve (AUROC) are shares between 0 and 1 with three decimals. Token counts are means of generated tokens. Square brackets hold 95\% bootstrap confidence intervals (CIs). Layer numbers count transformer blocks from 0. Each caption names the run folder prefix its numbers come from (Table~\ref{tab:app-runs}). The probe is read at four layers per model, called $\ell_1$ to $\ell_4$; Table~\ref{tab:app-layers} gives their numbers.
+
+The tables come in this order.
+\begin{enumerate}
+\item Failure anatomy and the verified vote (Tables~\ref{tab:app-anatomy} and~\ref{tab:app-vvote}).
+\item The exact-graph monitor: set-up, AUROC for the three targets on both test sets, and early warning at three thresholds (Tables~\ref{tab:app-layers} to~\ref{tab:app-ew-testoodcircuit}).
+\item Bootstrap intervals and the full sweep over layers and strengths $C$ (Tables~\ref{tab:app-boot-ynext} to~\ref{tab:app-sweep-yfinal-testin}).
+\item Transfer across families, the Silent Computation Index, disagreement and value probes (Tables~\ref{tab:app-domain} to~\ref{tab:app-silent-circuitvalue}).
+\item The two repair studies (Tables~\ref{tab:app-mint-in} to~\ref{tab:app-mint2-pos}). The second study without an equal token budget is withdrawn; it is kept here for the record.
+\item Ledgers on the five maths sets, including the old checker versions (Tables~\ref{tab:app-math-acc} and~\ref{tab:app-math-check}).
+\item The GSM8K monitor, the process reward model and the first, faulty error injection (Tables~\ref{tab:app-mathmon} to~\ref{tab:app-psl}).
+\item Probabilistic rollback (Tables~\ref{tab:app-rollback} and~\ref{tab:app-rollback-h}).
+\item The runs of 2026-10-09: equal-budget cut points, fixed error injection, the second rollback round, few-label monitors and warning thresholds (Tables~\ref{tab:app-mint3} to~\ref{tab:app-xmon-b7}).
+\item Verdict changes between checker versions (Table~\ref{tab:app-checker-changes}).
+\end{enumerate}
+
+\extrafloats{120}
+\input{app_tables_auto}
