@@ -72,12 +72,12 @@ All of these studies share one weakness. They need human step labels, a second m
 
 Figure~\ref{fig:overview} shows the study as four steps. \textbf{Panel A} builds the exact labels. Because the labels are exact, \textbf{panel B} asks whether a probe on the hidden states can see a wrong step before it is written. When a failure is seen, \textbf{panel C} asks where to go back to, and it answers by making the model write again from every earlier line of every failing ledger. \textbf{Panel D} asks whether the answer can finally be trusted, and which method can choose a better answer. The orange boxes mark a fifth outcome: an audit of the study itself that corrected seven measurement problems.
 
-\begin{sidewaysfigure}[p]
+\begin{figure}[!p]
 \centering
-\includegraphics[width=\textheight]{figures/fig_overview_jmlr.pdf}
-\caption{The whole study at a glance, read from panel A to panel D. (A) Exact labels come from a program, either an exact solver on synthetic problems or a free checker on numbered ledgers of real maths problems. No human and no second model is needed. (B) A linear probe on the hidden states warns of a coming wrong step and beats a trained 7B reward model. (C) The model writes again from every earlier line of every failing ledger, which gives the true fix rate of each line. The best line is often an earlier one. (D) The checker adds a verified tag to a plain answer. No repair or selection method beats plain self-consistency in accuracy. Orange boxes show the audit of the study itself. All numbers are from Section~\ref{sec:results}.}
+\includegraphics[width=\textwidth]{figures/fig_overview_jmlr.pdf}
+\caption{The whole study at a glance, read panel A, then B (top row), then C and D (bottom row). (A) Exact labels come from a program, either an exact solver on synthetic problems or a free checker on numbered ledgers of real maths problems. No human and no second model is needed. (B) A linear probe on the hidden states warns of a coming wrong step and beats a trained 7B reward model. (C) The model writes again from every earlier line of every failing ledger, which gives the true fix rate of each line. The best line is often an earlier one. (D) The checker adds a verified tag to a plain answer. No repair or selection method beats plain self-consistency in accuracy. Orange boxes show the audit of the study itself. All numbers are from Section~\ref{sec:results}.}
 \label{fig:overview}
-\end{sidewaysfigure}
+\end{figure}
 
 \subsection{What Is New}
 To the best of our knowledge, no earlier work has (i) compared a probe on the hidden states with a trained PRM at predicting a failing line \emph{before} it is written, on the same lines and with every setting chosen on training data only; (ii) measured, for every failing ledger of several models, the true fix rate of going back to each earlier line; or (iii) tested a reverse-order probability rollback against exact ground truth. The study also audits its own pipeline and reports every correction. These pieces make a new kind of study: repair and warning are judged against exhaustive ground truth that needs no human. We believe this opens a new direction of research, because every later method for early warning, rollback or step checking can now be tested on the same ground truth. Where a method wins, the paper shows the win with a confidence interval. Where no method wins, the paper says so, because a clear negative result saves others from repeating the work.
@@ -98,9 +98,9 @@ Table~\ref{tab:summary} lists the ten questions of the study with their answers.
 \caption{The ten questions of the study and their answers. Numbers are from Section~\ref{sec:results}.}
 \label{tab:summary}
 \centering
-\footnotesize
+\footnotesize\raggedright
 \renewcommand{\arraystretch}{1.3}
-\begin{tabular}{|p{0.035\linewidth}|p{0.27\linewidth}|p{0.43\linewidth}|p{0.15\linewidth}|}
+\begin{tabular}{|p{0.045\linewidth}|>{\raggedright\arraybackslash}p{0.26\linewidth}|>{\raggedright\arraybackslash}p{0.40\linewidth}|>{\raggedright\arraybackslash}p{0.15\linewidth}|}
 \hline
  & Question & Answer in one line & Verdict \\
 \hline
