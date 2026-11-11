@@ -72,10 +72,10 @@ All of these studies share one weakness. They need human step labels, a second m
 
 Figure~\ref{fig:overview} shows the study as four steps. \textbf{Panel A} builds the exact labels. Because the labels are exact, \textbf{panel B} asks whether a probe on the hidden states can see a wrong step before it is written. When a failure is seen, \textbf{panel C} asks where to go back to, and it answers by making the model write again from every earlier line of every failing ledger. \textbf{Panel D} asks whether the answer can finally be trusted, and which method can choose a better answer. The orange boxes mark a fifth outcome: an audit of the study itself that corrected seven measurement problems.
 
-\begin{figure}[!p]
+\begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_overview_jmlr.pdf}
-\caption{The whole study at a glance, read panel A, then B (top row), then C and D (bottom row). (A) Exact labels come from a program, either an exact solver on synthetic problems or a free checker on numbered ledgers of real maths problems. No human and no second model is needed. (B) A linear probe on the hidden states warns of a coming wrong step and beats a trained 7B reward model. (C) The model writes again from every earlier line of every failing ledger, which gives the true fix rate of each line. The best line is often an earlier one. (D) The checker adds a verified tag to a plain answer. No repair or selection method beats plain self-consistency in accuracy. Orange boxes show the audit of the study itself. All numbers are from Section~\ref{sec:results}.}
+\caption{The study in four steps, read from left to right. (A) A program gives exact labels: an exact solver for synthetic problems and a free checker for numbered ledgers of real maths. (B) A probe on the hidden states warns before the wrong step is written and beats a trained 7B reward model. (C) The best line to go back to is often an earlier one. (D) The checker gives a reliable verified tag, but self-consistency stays the most accurate. The orange box is the audit of the study itself. Numbers are from Section~\ref{sec:results}.}
 \label{fig:overview}
 \end{figure}
 
