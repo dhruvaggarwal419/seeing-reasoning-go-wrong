@@ -8,7 +8,7 @@ Code, data and saved results for the paper *Seeing Reasoning Go Wrong: Early War
 - `results/` small summary files (json) of every run behind the tables, one folder per run.
 - `data/` GraphWord and the public maths sets in the common format used by the code.
 - `bench/` the exact-graph benchmark (6 families, seeds 10000 to 10013, gzip jsonl; each record has the prompt, answer and full graph).
-- `paper/` LaTeX source, figures and PDF of the main paper and the online appendix.
+- `paper/` LaTeX source, figures and PDF of the main paper (35 pages, tables and details included).
 
 ## Notes
 - Paths in the code use `/workspace/faithboost/...` (the compute server). Change `R` at the top of a script to your own folder.
