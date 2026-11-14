@@ -1,0 +1,146 @@
+\section{Details for Repeating the Study}
+\label{sec:details}
+
+This section holds the facts a reader needs to repeat the work or to check a claim: the models, the data, the prompts, the checker rules and the failure anatomy. Everything here is read from the released code and the saved run files.
+
+\subsection{Models and Decoding}
+\label{sec:d-models}
+Table~\ref{tab:models} lists the six models and the baseline step scorer. They were chosen to cover several developers, sizes of about 4 to 9 billion parameters and different training recipes, while each still fits on one GPU slice with its hidden states. The thinking mode of Qwen3 is switched off in the chat template, and every prompt uses the chat template of its model.
+
+\begin{table}[!htbp]
+\caption{Models used in this study. $d$ is the hidden size. Values are read from the public model pages. ``Released'' is the month the repository was created.}
+\label{tab:models}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|r|r|r|l|l|}
+\hline
+Model & Params & Layers & $d$ & Licence & Released \\
+\hline
+Qwen3-4B \citep{qwen3page} & 4.0B & 36 & 2560 & Apache 2.0 & Apr 2025 \\
+Qwen3-8B \citep{qwen3page} & 8.2B & 36 & 4096 & Apache 2.0 & Apr 2025 \\
+Qwen2.5-7B-Instruct \citep{qwen25page} & 7.6B & 28 & 3584 & Apache 2.0 & Sep 2024 \\
+Phi-3.5-mini-instruct \citep{phi35page} & 3.8B & 32 & 3072 & MIT & Aug 2024 \\
+Yi-1.5-9B-Chat \citep{yi15page} & 8.8B & 48 & 4096 & Apache 2.0 & May 2024 \\
+Mistral-7B-Instruct-v0.3 \citep{mistral7bpage} & 7.2B & 32 & 4096 & Apache 2.0 & May 2024 \\
+\hline
+\emph{Baseline:} Qwen2.5-Math-PRM-7B & 7.6B & 28 & 3584 & Qwen licence & Jan 2025 \\
+\hline
+\end{tabular}
+\end{table}
+
+Greedy CoTs use temperature 0. Sampled CoTs use temperature 0.8 on the synthetic tasks and 0.7 on maths, both with nucleus sampling at 0.95. Weights are in bfloat16 and the context is 4,096 tokens. The longest CoT is 768 to 1,536 new tokens on the synthetic tasks (by family) and 768 for a ledger. Repair policies take $m=4$ continuations and a majority vote. Generation uses vLLM \citep{Kwon_2023}. Hidden states come from the Transformers library \citep{wolf2020transformers}: each finished CoT is fed back into the same model in one forward pass, and because attention is causal the state at the end of a line equals the state during generation up to small numerical differences. Seeds are fixed (problem seeds 101 for training and 3030 for testing). GPU arithmetic differs a little between runs, so 499 of 500 greedy GSM8K ledgers repeat exactly and not all. Most runs used one 45 GB slice of an NVIDIA B200 GPU, and some used one RTX 6000 Ada GPU with the same code.
+
+\paragraph{Probe training.} Hidden states are read at four layers, $\lfloor L/4\rfloor$, $\lfloor L/2\rfloor$, $\lfloor 3L/4\rfloor$ and $L-1$. Features are standardised with the training mean and deviation. The probe is a logistic regression from scikit-learn \citep{pedregosa2011scikit} with $C=0.01$ and balanced class weights. The layer is chosen by five-fold cross-validation grouped by problem on the training side only. The confidence combo is fitted on the same statements. For GSM8K, even problem indices train and odd indices test, and all CoTs of one problem stay on one side. All monitor results in Tables~\ref{tab:xmon} and~\ref{tab:prm4} use settings chosen on training data only. Two circuit-value splits used Python's string hash without a fixed seed, so they cannot be repeated exactly.
+
+\subsection{Data in Detail}
+\label{sec:d-data}
+Table~\ref{tab:app-families} gives the generator settings of the six exact-graph families, and Table~\ref{tab:app-real} the public maths sets. For each problem an exact solver computes every intermediate value and stores it as a node with its value, rank and name, and an arrow from each value its formula uses. Only LIS, shortest path and circuit value are used for the monitor, because only there is every written value tied to one named node (\texttt{dp[i]}, \texttt{dist(X)}, \texttt{G5}). In the other families a value can repeat in the text, so it cannot be matched to one node without doubt.
+
+\begin{table}[!htbp]
+\caption{Exact-graph families. Size $s$ is the size parameter of the three cells. Nodes: mean graph size per size cell (seed 10000). Max tokens: generation limit in the monitor runs.}
+\label{tab:app-families}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|l|c|c|c|}
+\hline
+Family & Generator settings & Size $s$ & Nodes & Max tokens \\
+\hline
+Arithmetic & modulus 11; $s$ operators & 4 / 6 / 8 & 5.8 / 7.1 / 8.0 & 768 \\
+Linear system & modulus 11; $s$ variables & 2 / 3 / 4 & 6 / 12 / 20 & 1,024 \\
+LIS & integers 0 to 149; length $s$ & 10 / 20 / 30 & 10 / 20 / 30 & 1,024 \\
+Edit distance & 8 letters; length $s$; $s/4$ edits & 8 / 12 / 16 & 81 / 169 / 289 & 1,536 \\
+Shortest path & weights 1 to 9; window 2, 3, all; $s$ nodes & 6 / 9 / 12 & 6 / 9 / 12 & 1,536 \\
+Circuit value & 5 inputs; window 2, 4, all; $s$ gates & 6 / 10 / 14 & 6 / 10 / 14 & 1,536 \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Public maths sets. Saved: problems saved. Used: problems used. The first 500 problems whose answer is one number are kept (all 300 for SVAMP). A model answer $\hat a$ is correct when $|\hat a-a|<10^{-4}\max(1,|a|)+10^{-6}$.}
+\label{tab:app-real}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{|l|l|c|c|}
+\hline
+Set & Source and split (Hugging Face) & Saved & Used \\
+\hline
+GSM8K & \texttt{openai/gsm8k} (main), test & \res{real-gsm8k_test} & 500 \\
+SVAMP & \texttt{ChilleD/SVAMP}, test & \res{real-svamp} & 300 \\
+ASDiv & \texttt{EleutherAI/asdiv}, validation & \res{real-asdiv} & 500 \\
+GSM-Hard & \texttt{reasoning-machines/gsm-hard}, train & \res{real-gsm_hard} & 500 \\
+MATH-500 & \texttt{HuggingFaceH4/MATH-500}, test & \res{real-math500} & 0 (answers are not single numbers) \\
+\hline
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Prompts}
+\label{sec:d-prompts}
+The plain prompt is ``Solve the problem step by step. End with a line `Answer: $\langle$number$\rangle$'.'' The ledger prompt is shown below. The same ledger prompt is used for GSM8K, SVAMP, ASDiv, GSM-Hard and GraphWord.
+
+\begin{appprompt}
+Solve the problem. Write your reasoning as a numbered ledger, one computation per line, in the form\\
+{[k]} what this value is: arithmetic expression = value\\
+In an expression use only numbers that appear in the problem or earlier lines written as [j]. Use only + - * / and parentheses. End with a line 'Answer: \textless{}number\textgreater{}'.\\[2pt]
+Example problem: A shop sells pens in boxes of 12. Mia buys 3 boxes and gives 7 pens to her brother. She then shares the rest equally with her 2 friends and herself. How many pens does each person get?\\
+Example ledger:\\
+{[1]} pens bought: 3 * 12 = 36\\
+{[2]} pens left after giving to brother: [1] - 7 = 29\\
+{[3]} people sharing: 2 + 1 = 3\\
+{[4]} pens per person: [2] / [3] = 9.666666666666666\\
+Answer: 9.67
+\end{appprompt}
+
+In a hinted go-back from line \slot{c}, the lines before \slot{c} start the assistant turn, and this note follows the problem:
+\begin{appprompt}
+Note: an earlier attempt at this problem went wrong at line [\slot{c}] or after it. Recompute from line [\slot{c}] on, carefully checking every number.
+\end{appprompt}
+In a hinted restart (also used by CHR) no ledger prefix is given, and \slot{k} is the first failing line and \slot{why} the checker's reason:
+\begin{appprompt}
+Note: an earlier attempt at this problem made a mistake at line [\slot{k}] (\slot{why} check failed). Solve the whole problem again from the start, carefully checking every number.
+\end{appprompt}
+The PRM receives the question and the ledger lines joined by the special token \texttt{<extra\_0>}. The probability of the second class at each \texttt{<extra\_0>} is the step score $P(\text{good})$.
+
+\subsection{The Checker Rules in Full}
+\label{sec:d-checker}
+The checker needs only the question and the ledger. A ledger line matches \texttt{[k] description: right side}, and other lines (free text, the \texttt{Answer:} line) are skipped. $Q$ is the set of numbers written with digits in the question, extended by $q/100$, $1+q/100$ and $1-q/100$ for every $q\in Q$. $U$ is the set of unit constants: the integers 0 to 10 and 12, 24, 30, 31, 52, 60, 100, 365, 1000, 0.5, 0.25, 0.1 and 0.01. The rules run in this order, and the first rule that fails gives the reason.
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\topsep}{2pt}\setlength{\parskip}{0pt}
+\item \emph{Format slip.} A reference \texttt{[j]} that is not an earlier line number, is above the number of lines and lies in $Q$ is read as the plain number $j$. The line is marked but does not fail.
+\item \emph{Split.} The right side is split at every equals sign. The last part is the stated value $\hat x_k$ and the other parts are expressions. A right side without an equals sign is a plain value.
+\item \emph{Order.} Citing a line \texttt{[j]} with $j\ge k$ fails as \texttt{order}.
+\item \emph{Grounding.} Every literal number (after removing \texttt{[j]} and \texttt{p\%}) must equal a number of $Q$, of $U$ or the value of an earlier line within $10^{-9}$. Writing a computed value again instead of citing its line is therefore allowed. Otherwise it fails as \texttt{grounding}.
+\item \emph{Arithmetic.} Each expression is normalised (\texttt{p\%} becomes $p/100$, \texttt{of} and \texttt{x} become $\times$) and evaluated. The line passes when at least one expression $r$ has $|r-\hat x_k|\le\max(0.01,10^{-4}|r|)$. So in a chain $a=b=c$ one correct expression is enough. A line with no readable value or no evaluable expression fails as \texttt{unparsable}.
+\end{enumerate}
+A ledger with no failing line and no \texttt{Answer: $\langle$number$\rangle$} line fails as \texttt{no\_answer}. The stated value of every line, right or wrong, is kept for later lines, so each line is checked against the model's own earlier values and not against the truth. The checker went through three versions. Version 1 flagged 47\% of the first Qwen3-4B ledgers because it failed lines that only restate a number of the problem, percentages, chains and re-typed values. Version 2 fixed these. Version 3 added the format-slip rule after Qwen2.5-7B wrote given numbers in square brackets. On the same 500 Qwen3-4B ledgers, 155 flagged by version 1 pass under version 3 and 8 that passed are now flagged, which moves the flag rate from 0.470 to 0.176. All reported GSM8K, GSM-Hard, SVAMP, ASDiv and GraphWord runs use version 3.
+
+\subsection{Failure Anatomy and Plain Against Ledger Accuracy}
+\label{sec:d-anatomy}
+\input{tables/tab_anatomy}
+Table~\ref{tab:anatomy} classifies the wrong answers on the exact-graph test set. A wrong value is the most common single cause for Phi-3.5-mini and Yi-1.5-9B (0.50 and 0.52). For the other four models the leading label is an omission, but the earlier claim that omissions dominate is withdrawn (Section~\ref{sec:corrections}), because a strict reader counted unreadable statements as omissions. Between 8\% and 15\% of CoTs are lucky, which is why final accuracy alone is a poor guide to correct steps. Table~\ref{tab:app-plainledger} extends Part~III to the other public maths sets: plain CoT is at least as accurate as the greedy ledger for every model and set, so the cost of writing a ledger is not special to GSM8K.
+
+\begin{table}[!htbp]
+\caption{Accuracy of plain CoT (P) and greedy ledger (L) on three more public sets, 500 problems each (300 for SVAMP). Runs made before the answer-parser fix use the first parser, which can only lower the plain score.}
+\label{tab:app-plainledger}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|l|cc|cc|cc|}
+\hline
+ & \multicolumn{2}{c|}{SVAMP} & \multicolumn{2}{c|}{ASDiv} & \multicolumn{2}{c|}{GSM-Hard} \\
+Model & P & L & P & L & P & L \\
+\hline
+Qwen3-4B & 0.890 & 0.863 & 0.978 & 0.942 & 0.694 & 0.682 \\
+Qwen3-8B & 0.923 & 0.867 & 0.982 & 0.962 & 0.796 & 0.742 \\
+Qwen2.5-7B & 0.903 & 0.827 & 0.976 & 0.954 & 0.764 & 0.664 \\
+Phi-3.5-mini & 0.893 & 0.803 & 0.966 & 0.934 & 0.690 & 0.556 \\
+Yi-1.5-9B & 0.890 & 0.810 & 0.964 & 0.944 & 0.708 & 0.614 \\
+Mistral-7B & 0.680 & 0.483 & 0.864 & 0.786 & 0.420 & 0.292 \\
+\hline
+\end{tabular}
+\end{table}

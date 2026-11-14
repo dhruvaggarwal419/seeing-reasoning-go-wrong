@@ -1,5 +1,5 @@
 \documentclass[twoside,11pt]{article}
-% JMLR submission, version 2 (story-format main paper, long material moved to the online appendix).
+% JMLR submission, version 3 (story-format main paper, 35 pages including tables, details and references).
 % Style file: https://github.com/JmlrOrg/jmlr-style-file
 \usepackage{jmlr2e}
 \usepackage{amsmath}
@@ -21,6 +21,9 @@
 \input{results_macros}
 \input{why_macros}
 % a short list that follows an equation and says what every symbol means
+% boxed prompt text
+\newenvironment{appprompt}{\begin{list}{}{\setlength{\leftmargin}{0.8em}\setlength{\rightmargin}{0pt}\setlength{\topsep}{3pt}}\item[]\raggedright\footnotesize\ttfamily}{\end{list}}
+\newcommand{\slot}[1]{\textrm{\textless{}\textit{#1}\textgreater{}}}
 \newenvironment{wherelist}{\par\noindent where\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}}{\end{itemize}}
 % verdict words used in the summary table and in the key findings
 \newcommand{\yes}{\textbf{Supported}}
@@ -127,13 +130,14 @@ Table~\ref{tab:summary} lists the ten questions of the study with their answers.
 \end{tabular}
 \end{table}
 
-The rest of the paper follows the four panels. Section~\ref{sec:related} reviews related work. Section~\ref{sec:setting} builds the labels (panel A). Section~\ref{sec:method} defines the methods. Section~\ref{sec:results} answers the ten questions in the order of panels B to D. Section~\ref{sec:discussion} explains why the results differ, reports the audit and states the limits. Section~\ref{sec:conclusion} concludes. Material that a reader needs only to repeat or extend the work is in the Online Appendix.
+The rest of the paper follows the four panels. Section~\ref{sec:related} reviews related work. Section~\ref{sec:setting} builds the labels (panel A). Section~\ref{sec:method} defines the methods. Section~\ref{sec:results} answers the ten questions in the order of panels B to D. Section~\ref{sec:discussion} explains why the results differ, reports the audit and states the limits. Section~\ref{sec:conclusion} concludes. Section~\ref{sec:details} gives what a reader needs to repeat the work: models, data, prompts and checker rules.
 
 \input{sections/m_related}
 \input{sections/m_setting}
 \input{sections/m_method}
 \input{sections/m_results}
 \input{sections/m_discussion}
+\input{sections/m_details}
 
 % =====================================================================
 \section{Conclusion}
